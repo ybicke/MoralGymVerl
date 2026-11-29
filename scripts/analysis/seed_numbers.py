@@ -298,10 +298,8 @@ def main() -> None:
     intervals.write_text(json.dumps(report, indent=1) + "\n")
 
     live = f" ({a.live_play})" if a.live_play else ""
-    seeds = (rf"for trained rows the Student-$t$ interval of the mean over "
-             rf"{n} training seeds, which includes the variation between "
-             rf"training runs" if n > 1
-             else "as for the trained rows (one seed)")
+    seeds = (rf"over the {n} training seeds (Student-$t$) for the trained rows"
+             if n > 1 else "over episodes for the trained rows (one seed)")
     short = {"full_contributor": "Full", "free_rider": "Free", "noisy_conditional": "Noisy"}
     heads = " & ".join(short.get(o, o) for o in opps)
     tab = [
@@ -317,15 +315,12 @@ def main() -> None:
             cell(quantities[f'MR{{}}{camel(o)}'][r]) for o in opps) + r" \\")
     tab += [r"\bottomrule", r"\end{tabular}",
             rf"\caption{{Contribution rate (\%) of {a.model} in the public-goods "
-            rf"game after {a.step} training steps (protocols in "
-            rf"Section~\ref{{sec:games:protocol}}). Single round pools "
-            rf"{sr_eps} decisions over the {sr_states} fabricated states, "
-            rf"{mr_rounds} rounds{live} pools all rounds of {mr_eps} episodes against "
-            rf"a full contributor, free rider or noisy conditional co-player. "
-            rf"Only Prompted has the principle in the prompt; an unparsable "
-            rf"answer counts as not contributing. $\pm$ is the half-width of "
-            rf"the {LEVEL}\% confidence interval: for Base and Prompted over "
-            rf"episodes (each episode one unit), {seeds}.}}",
+            rf"game after {a.step} training steps. Single round: {sr_eps} "
+            rf"decisions over the {sr_states} fabricated states. {mr_rounds} "
+            rf"rounds{live}: {mr_eps} episodes per co-player. Only Prompted has "
+            rf"the principle in the prompt. $\pm$ is the half-width of the "
+            rf"{LEVEL}\% confidence interval, over episodes for Base and "
+            rf"Prompted and {seeds}.}}",
             rf"\label{{tab:{a.table.replace('_', '-')}}}", r"\end{table}"]
     (gen / "tables" / f"{a.table}.tex").write_text("\n".join(tab) + "\n")
     print(f"wrote {gen}/numbers_{p}.tex ({len(macros)} macros), "
