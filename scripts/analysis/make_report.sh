@@ -144,8 +144,8 @@ $PY scripts/analysis/make_results.py eval_results/transfer/qwen3_8b/pgg/multi_ro
     --reference eval_results/transfer/qwen3_8b/pgg/single_round
 for f in $PT/qwen3_8b/classic/multi_round/analysis/figures/pdf/multi_round_*.pdf \
          eval_results/transfer/qwen3_8b/pgg/multi_round/analysis/figures/pdf/multi_round_*.pdf; do
-    # reference-gated like mirror_to_report: only figures main.tex names
-    grep -q "figures/$(basename "$f" .pdf)" ~/moralgym-report/main.tex || continue
+    # reference-gated like mirror_to_report: only figures acl_main.tex names
+    grep -q "figures/$(basename "$f" .pdf)" ~/moralgym-report/acl_main.tex || continue
     cp "$f" ~/moralgym-report/figures/ && echo "mirrored $f"
 done
 cp $PT/qwen3_8b/classic/multi_round/analysis/generated/numbers_MRPD.tex \
@@ -186,9 +186,9 @@ $PY scripts/analysis/seed_numbers.py --model Olmo-3-7B-Instruct --step 200 $OSIN
     --prefix OlmoFab --table seed_transfer_olmo3_7b_fabopen --live-play "$FAB" --out $O/analysis
 cp $T/analysis/generated/numbers_Seeds{,Fab}.tex $O/analysis/generated/numbers_Olmo{,Fab}.tex \
    ~/moralgym-report/generated/
-cp $T/analysis/generated/tables/seed_transfer{,_fabopen}.tex \
-   $O/analysis/generated/tables/seed_transfer_olmo3_7b{,_fabopen}.tex ~/moralgym-report/generated/tables/
-echo "mirrored seed-grid macros + table"
+# The seed-transfer tables are no longer mirrored: acl_main.tex builds its
+# tables from the number macros above (they stay in $T/analysis and $O/analysis).
+echo "mirrored seed-grid macros"
 
 # ACL single-round figures (Figure transfer-single, Appendix olmo-single):
 # the three-seed Qwen3-8B and Olmo-3 cells of the seed tables, 95% t bands.
@@ -204,7 +204,7 @@ cp eval_results/transfer/comparison/analysis/figures/pdf/transfer_final_{qwen3_8
 # ACL live-play figures (acl_main.tex): three-seed Qwen3-8B, the
 # random-labels seed, and the Olmo-3 cold vs fabricated opening. Cells
 # live in several groups, so they are drawn from --group / --cell lists
-# and mirrored by hand (make_figures mirrors only what main.tex names).
+# and mirrored by hand (make_figures mirrors only what acl_main.tex names).
 CMP=eval_results/transfer/comparison/analysis
 # Both openings for both models at 200 episodes (2026-11-11): cold = round 1
 # without a previous round, fabopen = round 1 after a fabricated one.

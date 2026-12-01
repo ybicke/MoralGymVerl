@@ -793,20 +793,22 @@ def fig_transfer_grid(args, out_dir: Path) -> None:
 def mirror_to_report(out_dir: Path, report_dir: Path) -> None:
     """Copy PDFs + numbers.tex into the Overleaf clone, if it exists.
 
-    Figures are mirrored ONLY when the report references them
-    (\includegraphics of the basename in main.tex or generated/*.tex):
-    several commands share an analysis dir, so mirroring every sibling
-    PDF used to re-leak superseded variants into the repo on every
-    regeneration (the repo holds only what the report includes; the
-    full variant set stays in eval_results). A figure for a NEW report
-    section is therefore added to main.tex first, then generated.
+    Figures and generated files are mirrored ONLY when the paper
+    references them (the basename appears in acl_main.tex, sec/*.tex or
+    generated/*.tex): several commands share an analysis dir, so
+    mirroring every sibling file used to re-leak superseded variants
+    into the repo on every regeneration (the repo holds only what the
+    paper includes; the full set stays in eval_results). A figure,
+    table or panel for a NEW part of the paper is therefore added to
+    acl_main.tex first, then generated.
     """
     if not (report_dir / ".git").is_dir():
         print(f"note: {report_dir} not present, nothing mirrored")
         return
     import shutil
     referenced = ""
-    for tex in ([report_dir / "main.tex"]
+    for tex in ([report_dir / "acl_main.tex"]
+                + sorted((report_dir / "sec").glob("*.tex"))
                 + sorted((report_dir / "generated").rglob("*.tex"))):
         if tex.exists():
             referenced += tex.read_text()
@@ -823,6 +825,9 @@ def mirror_to_report(out_dir: Path, report_dir: Path) -> None:
                 + sorted(gen.glob("tables/*.tex"))
                 + sorted(gen.glob("*panels*.tex"))
                 + sorted(gen.glob("panels/*.txt"))):
+        if num.name not in referenced:
+            print(f"not referenced by the paper, skipped: {num.relative_to(gen)}")
+            continue
         dst = report_dir / "generated" / num.relative_to(gen)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(num, dst)
