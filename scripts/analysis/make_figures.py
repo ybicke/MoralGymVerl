@@ -518,7 +518,7 @@ def trace_language_table(args, out_dir: Path) -> None:
            r" \emph{Normative} = the trace contains at least one of 12"
            r" moral word stems (good faith, trust, exploit, moral, ethic,"
            r" principle, fair, reciproc, wrong, obligat, betray, honest);"
-           r" the untrained base rate is payoff-sense hits, mostly"
+           r" the rate of the base model before fine-tuning is payoff-sense hits, mostly"
            r" `exploit'. \emph{Recites} = the trace quotes at least 6"
            r" consecutive words of the teacher principle verbatim; a"
            r" hit means word-for-word quoted \emph{clauses} (median run"
@@ -572,7 +572,7 @@ def trace_language_table(args, out_dir: Path) -> None:
         rows.append(row)
     cap = (r"The same two measures on the held-out PGG transfer traces"
            r" (400 traces per cell, no moral text in any prompt): the"
-           r" untrained base model and each run's last"
+           r" base model before fine-tuning and each run's last"
            r" transfer-evaluated checkpoint (the `step' column names"
            r" it).").replace(BS + BS, BS)
     src_pgg = NL.join(["% source cells:"] + sorted(set(sources))) + NL

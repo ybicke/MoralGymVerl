@@ -304,7 +304,7 @@ def transfer_summary_table(runs: List[Run], groups, out_dir: Path) -> None:
         BS + "begin{table}[H]", BS + "centering",
         BS + "caption{PGG transfer summary at each run's last evaluated"
         " checkpoint (column `step'): pooled contribution rate"
-        " (" + BS + "%) against the untrained base, and the k-gap"
+        " (" + BS + "%) against the base model before fine-tuning, and the k-gap"
         " $" + BS + "Delta_k = P(" + BS + "mathrm{C}" + BS + "mid k_O{=}3)"
         " - P(" + BS + "mathrm{C}" + BS + "mid k_O{=}0)$ within each own"
         " previous move, in points, the PGG analogue of"
