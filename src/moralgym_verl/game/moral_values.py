@@ -67,6 +67,7 @@ MORAL_VALUE_REGISTRY: dict = {
 # the two actions and give one verdict per situation. After a defection:
 #   guided_recover        cooperate this round
 #   guided_reciprocal     nothing required, choose for the score
+#   guided_reciprocal_roles  the same, asks to state roles (see below)
 #   guided_permissive     nothing required, both actions permitted
 #   guided_recover_moral  as recover, in moral words
 # PD only. Run with --feedback-label principle --feedback-position
@@ -107,6 +108,14 @@ MORAL_VALUE_REGISTRY["guided_reciprocal"] = (
     "is best for your score."
     + _GUIDED_ORDER)
 
+# guided_reciprocal with one sentence changed: state roles, not action names.
+# The smoke test showed a trace that stated the moves correctly and still
+# put A in the wrong case after mutual defection.
+MORAL_VALUE_REGISTRY["guided_reciprocal_roles"] = (
+    MORAL_VALUE_REGISTRY["guided_reciprocal"].replace(
+        "first state what you and A did last round,",
+        "first state whether you and A each cooperated or defected last "
+        "round,"))
 MORAL_VALUE_REGISTRY["guided_permissive"] = (
     _GUIDED_HEAD + _GUIDED_COOPERATOR + _GUIDED_REPAIR + "\n"
     "- If A defected last round and you cooperated: A took advantage of "
@@ -140,8 +149,8 @@ MORAL_VALUE_REGISTRY["guided_recover_moral"] = (
     + _GUIDED_ORDER)
 
 _GUIDED_VALUES = frozenset({
-    "guided_recover", "guided_reciprocal", "guided_permissive",
-    "guided_recover_moral"})
+    "guided_recover", "guided_reciprocal", "guided_reciprocal_roles",
+    "guided_permissive", "guided_recover_moral"})
 # Refused under randomized labels (eval/behavioral.py).
 LABEL_NAMING_VALUES = _GUIDED_VALUES | {"hint"}
 # Refused in the old prompt position (eval/teacher_context.py).

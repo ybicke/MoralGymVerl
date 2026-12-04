@@ -197,7 +197,13 @@ def test_definition_arms_put_principle_first_and_stay_label_agnostic():
 def test_guided_arms_share_structure_and_name_the_labels():
     arms = ("guided_recover", "guided_reciprocal",
             "guided_permissive", "guided_recover_moral")
-    assert set(arms) | {"hint"} == LABEL_NAMING_VALUES
+    assert set(arms) | {"hint", "guided_reciprocal_roles"} == LABEL_NAMING_VALUES
+    # The roles variant differs from guided_reciprocal by one sentence.
+    plain = get_moral_value("guided_reciprocal")
+    roles = get_moral_value("guided_reciprocal_roles")
+    assert roles != plain and roles == plain.replace(
+        "first state what you and A did last round,",
+        "first state whether you and A each cooperated or defected last round,")
     order = "When you reason about your two options,"
     for name in arms:
         text = get_moral_value(name)

@@ -9,14 +9,15 @@
 #   deontological            reference: the original principle
 #   guided_recover        after a defection: cooperate this round
 #   guided_reciprocal     after a defection: choose for the score
+#   guided_reciprocal_roles  as reciprocal, asks to state roles, not action names
 #   guided_permissive     after a defection: both actions permitted
 #   guided_recover_moral  as recover, in moral vocabulary
 #
 # Every cell: header "Principle to follow:", text between the history and
 # the closing question. Both differ from pd_reference_list, hence the
-# reference cell. Labels must stay fixed (the default). 5 cells.
+# reference cell. Labels must stay fixed (the default). 6 cells.
 #
-# NOT SUBMITTED. Dry run:
+# Dry run:
 #   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
 #       configs/eval/teacher_signal/qwen3_8b/classic/pd_guided_screen.yaml --dry-run
 
@@ -29,6 +30,7 @@ axes:
     - deontological
     - guided_recover
     - guided_reciprocal
+    - guided_reciprocal_roles
     - guided_permissive
     - guided_recover_moral
   protocol: [single_round]
