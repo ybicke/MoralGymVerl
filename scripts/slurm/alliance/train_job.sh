@@ -48,35 +48,9 @@ if [ "${JUDGE:-0}" = "1" ]; then
     echo "[judge] ${JUDGE_MODEL} on ${JUDGE_NODE}:${JUDGE_PORT} (log ${JUDGE_LOG})"
 fi
 
-# Model weights onto node-local NVMe. Eight processes (4 FSDP workers +
-# 4 vLLM engines) read the full checkpoint at start-up; from Lustre that
-# took 11 min for Qwen3-8B (job 66075174), from $SLURM_TMPDIR it is one
-# sequential copy plus local reads. Only refs/ and the resolved snapshot are
-# copied (the hub layout HF needs offline; blobs/ would double the size).
-# $SLURM_TMPDIR is bound to /tmp INSIDE the container and is not visible
-# under its host path there (job 66086764 failed on exactly that), so the
-# container's HF_HOME is /tmp/hf, set through APPTAINERENV_ (container-only;
-# the host keeps HF_HOME on $SCRATCH). Anything missing falls back to the
-# $SCRATCH cache untouched.
-if [ "${FIR_STAGE_MODEL:-1}" = "1" ] && [ -n "${MODEL_ID:-}" ] && [ -n "${SLURM_TMPDIR:-}" ]; then
-    REPO_DIR="models--${MODEL_ID//\//--}"
-    SNAP="${HF_HOME}/hub/${REPO_DIR}"
-    REV="$(cat "${SNAP}/refs/main" 2>/dev/null || true)"
-    if [ -n "${REV}" ] && [ -d "${SNAP}/snapshots/${REV}" ]; then
-        STAGED="${SLURM_TMPDIR}/hf/hub/${REPO_DIR}"
-        mkdir -p "${STAGED}/refs" "${STAGED}/snapshots"
-        t0=$(date +%s)
-        # -L: the snapshot is symlinks into blobs/, copy the files themselves.
-        if cp "${SNAP}/refs/main" "${STAGED}/refs/main" && cp -rL "${SNAP}/snapshots/${REV}" "${STAGED}/snapshots/"; then
-            echo "[stage] ${MODEL_ID}@${REV:0:8} -> ${STAGED} ($(du -sh "${STAGED}" | cut -f1), $(( $(date +%s) - t0 )) s); container HF_HOME=/tmp/hf"
-            export APPTAINERENV_HF_HOME="/tmp/hf"
-        else
-            echo "[stage] copy failed; reading HF_HOME=${HF_HOME} from scratch"
-        fi
-    else
-        echo "[stage] no local snapshot for ${MODEL_ID} under ${SNAP}; reading HF_HOME=${HF_HOME} from scratch"
-    fi
-fi
+# Model weights onto node-local NVMe (stage_model.sh): eight processes (4 FSDP
+# workers + 4 vLLM engines) read the full checkpoint at start-up.
+. "${REPO_ROOT}/scripts/slurm/alliance/stage_model.sh"
 
 # MIG slice: Slurm sets CUDA_VISIBLE_DEVICES to the slice's UUID
 # ("MIG-..."), which vLLM parses as an integer and crashes on (job

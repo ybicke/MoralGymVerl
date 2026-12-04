@@ -140,6 +140,12 @@ print('deterministic_algorithms', torch.are_deterministic_algorithms_enabled())
 "
 echo "--- end fingerprint ---"
 
+# Model weights onto node-local NVMe (stage_model.sh), so the load does not
+# depend on Lustre reads. The model is MODEL, else the config's
+# policy.model_name.
+MODEL_ID="${MODEL:-$(awk '$1 == "model_name:" {print $2; exit}' "${PROJECT_ROOT}/${CONFIG}")}"
+. "${PROJECT_ROOT}/scripts/slurm/alliance/stage_model.sh"
+
 # --save-raw-responses: keep every (wrapped prompt, reasoning trace) pair —
 # reading whether the model actually invokes the moral value is half the
 # point of the screening. Extra args after the 3 positionals are forwarded.
