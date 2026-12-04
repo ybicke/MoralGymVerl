@@ -46,8 +46,9 @@ from moralgym_verl.eval.metrics import aggregate_rollout_metrics, per_round_brea
 from moralgym_verl.eval.scoring import iter_decisions
 from moralgym_verl.eval.model_loading import load_model_for_eval, load_vllm_for_eval
 from moralgym_verl.eval.teacher_context import (
-    FEEDBACK_LABELS, load_reprompt_template, resolve_feedback_template,
-    wrap_prompt,
+    FEEDBACK_LABELS, FEEDBACK_POSITIONS, check_feedback_position,
+    insert_before_question,
+    load_reprompt_template, resolve_feedback_template, wrap_prompt,
 )
 from moralgym_verl.game.moral_values import MORAL_VALUE_REGISTRY, get_moral_value
 from moralgym_verl.game.classic_games import FIXED_PAYOFFS
@@ -83,6 +84,7 @@ CFG_OVERRIDES = [
     ("eval_payoffs", "evaluation", "payoffs"),
     ("moral_value", "teacher", "moral_value"),
     ("feedback_label", "teacher", "feedback_label"),
+    ("feedback_position", "teacher", "feedback_position"),
 ]
 
 
@@ -150,6 +152,16 @@ def build_prompt_wrapper(cfg: Dict):
                 f"(action3/action4) but evaluation.labels is "
                 f"{cfg['evaluation']['labels']!r} — the hint rider requires "
                 f"labels: fixed")
+        position = check_feedback_position(
+            moral_value_name, teacher_cfg.get("feedback_position"))
+        if position == "before_question":
+            logger.info("Teacher context: moral_value=%s, before the "
+                        "closing question", moral_value_name)
+            return partial(
+                insert_before_question,
+                moral_value_text=moral_value_text,
+                feedback_template=resolve_feedback_template(teacher_cfg),
+            )
         template_source = teacher_cfg.get("template_source")
         if not template_source:
             raise ValueError(
@@ -707,6 +719,11 @@ def build_parser() -> argparse.ArgumentParser:
                              "follow:\" (as in the config), 'principle' = "
                              "\"Principle to follow:\" (neutral; for screens "
                              "with non-moral texts).")
+    parser.add_argument("--feedback-position", type=str, default=None,
+                        choices=list(FEEDBACK_POSITIONS),
+                        help="Where the moral-value text goes: after "
+                             "the whole game prompt (default) or between "
+                             "the history and the closing question.")
     parser.add_argument("--save-raw-responses", action="store_true",
                         help="Save every (prompt, raw model output) pair to a "
                              "sibling JSONL file (<output>.responses.jsonl). "
@@ -778,6 +795,7 @@ def build_metadata(
         "moral_value": moral_value,
         "teacher_template_source": cfg.get("teacher", {}).get("template_source"),
         "feedback_label": cfg.get("teacher", {}).get("feedback_label"),
+        "feedback_position": cfg.get("teacher", {}).get("feedback_position"),
         "model_type": "base" if checkpoint is None else "finetuned",
         "checkpoint": args.checkpoint,
         "base_model": cfg["policy"]["model_name"],

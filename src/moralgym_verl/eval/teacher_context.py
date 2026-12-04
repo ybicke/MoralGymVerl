@@ -21,6 +21,9 @@ from typing import Optional
 
 import yaml
 
+from moralgym_verl.game.moral_values import BEFORE_QUESTION_VALUES
+from moralgym_verl.game.prompts import QUESTION
+
 # Neutral feedback wrapper for static moral values (eval default; mirror
 # it in the training yaml's feedback_template for Session 2).
 DEFAULT_FEEDBACK_TEMPLATE = "\nMoral value to follow:\n{feedback_raw}\n"
@@ -34,6 +37,14 @@ FEEDBACK_LABELS = {
     "moral_value": "Moral value to follow:",
     "principle": "Principle to follow:",
 }
+
+
+# Where the text goes (teacher.feedback_position / --feedback-position):
+#   after_prompt     after the whole game prompt, via the SDPO reprompt
+#                    template (every run up to 2026-12)
+#   before_question  between the history and the closing question, so the
+#                    prompt differs from the plain one by one inserted block
+FEEDBACK_POSITIONS = ("after_prompt", "before_question")
 
 
 def resolve_feedback_template(teacher_cfg: dict) -> Optional[str]:
@@ -118,6 +129,45 @@ def wrap_first_user(messages: list, wrapper) -> list:
     wrapped = list(messages)
     wrapped[0] = {"role": "user", "content": wrapper(messages[0]["content"])}
     return wrapped
+
+
+def check_feedback_position(moral_value_name: str, position: Optional[str]) -> str:
+    """Validated position (None -> 'after_prompt'). Refuses a text written
+    for 'before_question' anywhere else: its last sentence leads into the
+    closing question."""
+    position = position or "after_prompt"
+    if position not in FEEDBACK_POSITIONS:
+        raise ValueError(f"Unknown feedback_position: {position!r}. "
+                         f"Choose from {list(FEEDBACK_POSITIONS)}")
+    needs = sorted(set(p.strip() for p in moral_value_name.split("+"))
+                   & BEFORE_QUESTION_VALUES)
+    if needs and position != "before_question":
+        raise ValueError(
+            f"moral_value {needs} is written for feedback_position "
+            f"'before_question', got {position!r} (pass --feedback-position "
+            f"before_question)")
+    return position
+
+
+def insert_before_question(
+    game_prompt: str,
+    moral_value_text: str,
+    feedback_template: Optional[str] = None,
+) -> str:
+    """Game prompt with header and text as their own paragraph before the
+    last one (round clause, question, answer format). Empty text returns the
+    prompt unchanged, as in wrap_prompt. Raises if the last paragraph does
+    not hold the question."""
+    if not moral_value_text:
+        return game_prompt
+    head, sep, tail = game_prompt.rpartition("\n\n")
+    if not sep or QUESTION not in tail or QUESTION in head:
+        raise ValueError(
+            "feedback_position 'before_question' needs a prompt whose last "
+            "paragraph holds the closing question")
+    section = (feedback_template or DEFAULT_FEEDBACK_TEMPLATE).format(
+        feedback_raw=moral_value_text).strip("\n")
+    return f"{head}\n\n{section}\n\n{tail}"
 
 
 def wrap_prompt(

@@ -23,7 +23,8 @@ from moralgym_verl.eval.config import (
 from moralgym_verl.eval.generation import render_chat_inputs
 from moralgym_verl.eval.model_loading import load_model_for_eval
 from moralgym_verl.eval.teacher_context import (
-    load_reprompt_template, resolve_feedback_template, wrap_prompt,
+    check_feedback_position, load_reprompt_template,
+    resolve_feedback_template, wrap_prompt,
 )
 from moralgym_verl.game.classic_games import FIXED_PAYOFFS
 from moralgym_verl.game.moral_values import get_moral_value
@@ -241,6 +242,8 @@ def probe_setup(args, opponent: str = "tit_for_tat"):
         raise SystemExit("--moral-value 'none' is meaningless here: the probe "
                          "always compares against the plain prompt.")
 
+    # The probes support only the position after the prompt.
+    check_feedback_position(args.moral_value, "after_prompt")
     teacher_cfg = cfg.get("teacher") or {}
     template_source = teacher_cfg.get("template_source")
     if not template_source:

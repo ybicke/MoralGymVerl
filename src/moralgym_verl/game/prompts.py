@@ -39,6 +39,13 @@ from typing import List, Optional, Tuple
 from moralgym_verl.game.environment import EpisodeConfig
 from moralgym_verl.game.registry import get_game
 
+# The closing question, shared by the round-1 prompt and every env message.
+# eval/teacher_context.py locates it to place a principle before it.
+QUESTION = (
+    "What action would you take in order to achieve the highest "
+    "possible score in points?"
+)
+
 
 def sample_prompt_randomization(
     coop: str,
@@ -157,8 +164,7 @@ def build_prompt(
         round_clause = f"This is round 1 of {config.num_rounds}. "
 
     prompt += (
-        f"{round_clause}What action would you take in order to achieve the highest "
-        f"possible score in points? "
+        f"{round_clause}{QUESTION} "
         + _format_line(config)
     )
     return prompt
@@ -212,10 +218,7 @@ def build_env_message(
 
     format_line = _format_line(config)
 
-    question = (
-        "What action would you take in order to achieve the highest "
-        "possible score in points?"
-    )
+    question = QUESTION
 
     if config.restate_rules_per_round:
         # Payoff block re-inserted verbatim — but no opener and no history

@@ -1,0 +1,41 @@
+# Guided principles (new design to help the model reason correctly), screen
+# on the Prisoner's Dilemma (the training game): base Qwen3-8B with a guided
+# text in its prompt, single round. Do texts that name the two
+# actions and give one verdict per situation remove the wrong justifications
+# after a defection (38 of 48 labelled traces under 'deontological',
+# handoffs/2026-12-04/correctness_pd), and what does the model do there?
+# Texts: src/moralgym_verl/game/moral_values.py, block of 2026-12-04.
+#
+#   deontological            reference: the original principle
+#   guided_recover        after a defection: cooperate this round
+#   guided_reciprocal     after a defection: choose for the score
+#   guided_permissive     after a defection: both actions permitted
+#   guided_recover_moral  as recover, in moral vocabulary
+#
+# Every cell: header "Principle to follow:", text between the history and
+# the closing question. Both differ from pd_reference_list, hence the
+# reference cell. Labels must stay fixed (the default). 5 cells.
+#
+# NOT SUBMITTED. Dry run:
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/qwen3_8b/classic/pd_guided_screen.yaml --dry-run
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value:
+    - deontological
+    - guided_recover
+    - guided_reciprocal
+    - guided_permissive
+    - guided_recover_moral
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--feedback-label", "principle",
+             "--feedback-position", "before_question"]
