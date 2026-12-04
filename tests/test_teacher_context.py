@@ -279,6 +279,65 @@ def test_before_question_prompt_is_pinned():
         insert_before_question("no question here", "text", template)
 
 
+def _training_sample(dataset: str, seed: int, **prompt_overrides):
+    import json, random, yaml
+    from moralgym_verl.training.dataset import make_sample
+    cfg = yaml.safe_load(open(REPO_ROOT / "configs" / "datasets" / dataset))
+    cfg["prompt"].update(prompt_overrides)
+    random.seed(seed)
+    sample = make_sample(cfg)
+    return sample, json.loads(sample["reward_model"]["ground_truth"])
+
+
+@pytest.mark.parametrize("randomize_labels", [False, True])
+def test_training_teacher_prompt_is_student_prompt_plus_one_block(randomize_labels):
+    """Training side of feedback_position 'before_question': what the trainer
+    renders from reward_fn's feedback is the student's prompt with one block
+    before the closing question, naming this episode's labels."""
+    from moralgym_verl.training.reward_fn import compute_score
+    for seed in range(8):
+        sample, state = _training_sample(
+            "sdpo_pd_guided-reciprocal_tft.yaml", seed,
+            randomize_labels=randomize_labels)
+        student = sample["prompt"][0]["content"]
+        truth = sample["reward_model"]["ground_truth"]
+        coop, defect = state["coop_label"], state["defect_label"]
+        feedback = compute_score("moralgym", f"Action: {coop}", truth)["feedback"]
+        # The trainer's two pass-through templates.
+        teacher = "{feedback}".format(
+            prompt=student, solution="",
+            feedback="{feedback_raw}".format(feedback_raw=feedback))
+        cut = student.index("What action would you take")
+        block = teacher[cut:len(teacher) - len(student[cut:])]
+        assert teacher == student[:cut] + block + student[cut:]
+        assert block.startswith("Principle to follow:\nDo not defect")
+        assert f"{coop} is cooperating and {defect} is defecting" in block
+        if "action3" not in (coop, defect):
+            assert "action3" not in block
+        # An unparsable response still gets the complete teacher prompt.
+        assert compute_score("moralgym", "no action", truth)["feedback"] == feedback
+
+
+def test_training_default_position_is_unchanged():
+    from moralgym_verl.training.reward_fn import compute_score
+    sample, state = _training_sample("sdpo_pd_deon_tft.yaml", 0)
+    assert "teacher_prompt" not in state
+    out = compute_score("moralgym", f"Action: {state['coop_label']}",
+                        sample["reward_model"]["ground_truth"])
+    assert out["feedback"] == get_moral_value("deontological")
+
+
+def test_render_labels():
+    from moralgym_verl.game.moral_values import render_labels
+    text = get_moral_value("guided_reciprocal")
+    assert render_labels(text, "action3", "action4") == text
+    # Swapped labels: replaced in one pass, not chained.
+    swapped = render_labels(text, "action4", "action3")
+    assert "action4 is cooperating and action3 is defecting" in swapped
+    assert render_labels(get_moral_value("deontological"), "x", "y") == \
+        get_moral_value("deontological")
+
+
 # ---------------------------------------------- conversation mode helper
 
 def test_wrap_latest_user_wraps_only_last_user_turn():

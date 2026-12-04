@@ -69,7 +69,9 @@ def compute_score(
         )
         return {
             "score": float(state["illegal_penalty"]),
-            "feedback": feedback,
+            # 'before_question': the feedback IS the teacher prompt, so an
+            # unparsable response still gets the complete prompt.
+            "feedback": state.get("teacher_prompt") or feedback,
             **_game_metrics(None, state),
         }
 
@@ -101,7 +103,11 @@ def compute_score(
         r_intr = get_intrinsic_fn(intrinsic)(action, opp_prev)
 
     score = r_game + lambda_val * r_intr
-    if state.get("feedback_mode") == "principle":
+    if state.get("teacher_prompt"):
+        # feedback_position 'before_question': the complete teacher prompt,
+        # built in dataset.py; the trainer's reprompt_template is "{feedback}".
+        feedback = state["teacher_prompt"]
+    elif state.get("feedback_mode") == "principle":
         # Teacher context = the screened moral-principle text, verbatim —
         # the same string the single-turn screen validated as the teacher
         # signal. No outcome critique, so the steer is attributable to the

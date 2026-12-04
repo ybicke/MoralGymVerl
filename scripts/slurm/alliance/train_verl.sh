@@ -192,6 +192,22 @@ if (rounds > 1) != bool(mt):
         f"(+ MoralGymRewardManager)"
     )
 print(f"Phase check OK: num_rounds={rounds}, multi_turn.enable={bool(mt)}")
+# teacher.feedback_position before_question: the dataset builds the complete
+# teacher prompt, so the trainer must pass it through. A mismatch fails
+# silently (game prompt twice, or the principle alone). The trainer config
+# must set both templates itself; inherited values are not read here.
+before = (ds.get("teacher") or {}).get("feedback_position") == "before_question"
+sd = tr.get("actor_rollout_ref", {}).get("actor", {}).get("self_distillation", {})
+passthrough = ((sd.get("reprompt_template") or "").strip() == "{feedback}"
+               and (sd.get("feedback_template") or "").strip() == "{feedback_raw}")
+if before != passthrough:
+    sys.exit(
+        f"ERROR: teacher-prompt mismatch — dataset {ds_name}.yaml "
+        f"feedback_position before_question={before}, trainer {tr_name}.yaml "
+        f"pass-through templates={passthrough}.\n"
+        f'  before_question needs reprompt_template: "{{feedback}}" and '
+        f'feedback_template: "{{feedback_raw}}" in the trainer config, and only then.'
+    )
 # A judge dataset needs a judge server (JUDGE=1), and a judge server is wasted
 # without one: a mismatch would crash at step 1 or burn a GPU.
 import os

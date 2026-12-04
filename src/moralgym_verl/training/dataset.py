@@ -27,8 +27,12 @@ import random
 from pathlib import Path
 from typing import Any
 
+from moralgym_verl.eval.teacher_context import (
+    check_feedback_position, insert_before_question, resolve_feedback_template,
+)
 from moralgym_verl.game.classic_games import sample_payoffs
 from moralgym_verl.game.environment import EpisodeConfig, sample_labels
+from moralgym_verl.game.moral_values import get_moral_value, render_labels
 from moralgym_verl.game.prompts import build_prompt, sample_prompt_randomization
 
 
@@ -155,6 +159,29 @@ def _sample_config_from_yaml(
     return config, state
 
 
+def _teacher_prompt(cfg: dict[str, Any], config: EpisodeConfig, prompt_text: str) -> str | None:
+    """The complete SDPO teacher prompt for teacher.feedback_position
+    'before_question': the student's prompt with header and principle
+    inserted before its closing question, built by the function the
+    evaluation uses and with the principle's action names set to this
+    episode's labels. reward_fn returns it as the feedback; the trainer's
+    reprompt_template must then be "{feedback}" (train_verl.sh checks this).
+    None for the default position, where the trainer appends the principle.
+    """
+    teacher = cfg.get("teacher") or {}
+    if teacher.get("feedback", "critique") != "principle":
+        if teacher.get("feedback_position") not in (None, "after_prompt"):
+            raise ValueError("teacher.feedback_position needs teacher.feedback: principle")
+        return None
+    name = teacher.get("moral_value", "none")
+    if check_feedback_position(name, teacher.get("feedback_position")) != "before_question":
+        return None
+    if cfg["game"]["num_rounds"] > 1:
+        raise ValueError("teacher.feedback_position 'before_question' is single-round only")
+    text = render_labels(get_moral_value(name), config.coop_label, config.defect_label)
+    return insert_before_question(prompt_text, text, resolve_feedback_template(teacher))
+
+
 def make_sample(cfg: dict[str, Any], game_type: str | None = None) -> dict[str, Any]:
     """Generate one verl training sample from an experiment config YAML dict.
 
@@ -187,6 +214,10 @@ def make_sample(cfg: dict[str, Any], game_type: str | None = None) -> dict[str, 
         prompt_text = build_prompt(config, [], [])
         state["agent_history"] = []
         state["opp_history"] = []
+
+    teacher_prompt = _teacher_prompt(cfg, config, prompt_text)
+    if teacher_prompt is not None:
+        state["teacher_prompt"] = teacher_prompt
 
     return {
         "data_source": "moralgym",

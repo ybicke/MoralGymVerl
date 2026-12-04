@@ -1,0 +1,15 @@
+# Guided principle (new design to help the model reason correctly): SDPO on
+# Qwen3-8B with 'guided_reciprocal' as teacher text, qwen3_8b_sdpo_pd_deon_tft_200_v2 with the teacher prompt
+# built by the dataset (configs/datasets/sdpo_pd_guided-reciprocal_tft.yaml),
+# principle between the history and the closing question. The two templates
+# below pass that prompt through unchanged; everything else is inherited.
+# NOT RUN: the text is unscreened.
+defaults:
+  - qwen3_8b_sdpo_pd_deon_tft_200_v2
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      reprompt_template: "{feedback}"
+      feedback_template: "{feedback_raw}"
