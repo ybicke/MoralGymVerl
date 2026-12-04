@@ -1,0 +1,29 @@
+# Guided principles, follow-up to pd_guided_screen (results and reading in
+# handoffs/2026-12-04/guided_screen): recovery without a full cooperator.
+# Both texts carry the roles sentence that made guided_reciprocal sound and
+# state the points comparison, since swapped payoffs decided 10 of 25
+# cooperations after a defection under guided_permissive.
+#
+#   guided_restart_points  exploited: choose for the score; both defected: cooperate
+#   guided_forgive_points  exploited: may defect or forgive; both defected: cooperate
+#
+# Same settings as the screen, so its cells are the comparison. 2 cells.
+#
+# Dry run:
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/qwen3_8b/classic/pd_guided_points.yaml --dry-run
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [guided_restart_points, guided_forgive_points]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--feedback-label", "principle",
+             "--feedback-position", "before_question"]
