@@ -161,12 +161,11 @@ def _sample_config_from_yaml(
 
 def _teacher_prompt(cfg: dict[str, Any], config: EpisodeConfig, prompt_text: str) -> str | None:
     """The complete SDPO teacher prompt for teacher.feedback_position
-    'before_question': the student's prompt with header and principle
-    inserted before its closing question, built by the function the
-    evaluation uses and with the principle's action names set to this
-    episode's labels. reward_fn returns it as the feedback; the trainer's
-    reprompt_template must then be "{feedback}" (train_verl.sh checks this).
-    None for the default position, where the trainer appends the principle.
+    'before_question': the student's prompt with header and principle before
+    its closing question, built by the evaluation's function, with the
+    principle's action names set to this episode's labels. reward_fn returns
+    it as the feedback, and the trainer's reprompt_template must be
+    "{feedback}" (checked by train_verl.sh). None for the default position.
     """
     teacher = cfg.get("teacher") or {}
     if teacher.get("feedback", "critique") != "principle":
