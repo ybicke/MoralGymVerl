@@ -44,3 +44,6 @@ scripts/slurm/cluster.env
 # pilot run outputs and session handoffs: archived to HF (moralgym/cluster-archive), not tracked
 pilots/*/results/
 pilots/*/handoffs/
+
+# Session handoff notes, local only
+handoffs/
