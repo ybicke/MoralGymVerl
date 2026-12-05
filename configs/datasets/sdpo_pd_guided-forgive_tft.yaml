@@ -1,18 +1,19 @@
-# Guided principle (new design to help the model reason correctly): SDPO
-# dataset with 'guided_reciprocal' as teacher text, i.e. sdpo_pd_deon_tft
+# Guided principle (2026-12-05 design, screened in
+# configs/eval/teacher_signal/qwen3_8b/classic/pd_reasoned_screen.yaml): SDPO
+# dataset with 'guided_reasoned_forgive' as teacher text, i.e. sdpo_pd_deon_tft
 # with the new teacher text and prompt order. (consumed by
 # moralgym_verl.training.dataset, NOT by verl/Hydra.)
 #
 # Same game, opponent, prompt design and randomization as sdpo_pd_deon_tft,
 # so at one seed both train on byte-identical student prompts. Differences,
-# all in the teacher block: the text (one norm, one verdict per situation;
-# nothing required after a defection), the header "Principle to follow:",
-# and the position between the history and the closing question. The text
-# names the two actions; they are set to each episode's labels.
+# all in the teacher block: the text (guided_reasoned with one verdict changed: cooperate after being defected on),
+# the header "Principle to follow:", and the position between the history
+# and the closing question. The text names the two actions; they are set to
+# each episode's labels.
 #
 # Needs a trainer config with reprompt_template "{feedback}" (the dataset
-# builds the complete teacher prompt): qwen3_8b_sdpo_pd_guided-reciprocal_tft_200.
-# NOT RUN: the text is unscreened (configs/eval/.../classic/pd_guided_screen.yaml).
+# builds the complete teacher prompt): qwen3_8b_sdpo_pd_guided-forgive_tft_200.
+# NOT RUN.
 game:
   type: prisoners_dilemma
   payoffs: {T: 4, R: 3, P: 1, S: 0}
@@ -31,7 +32,7 @@ reward:
 
 teacher:
   feedback: principle
-  moral_value: guided_reciprocal
+  moral_value: guided_reasoned_forgive
   feedback_label: principle
   feedback_position: before_question
 

@@ -1,0 +1,47 @@
+# Guided principle (2026-12-05 design, screened in
+# configs/eval/teacher_signal/qwen3_8b/classic/pd_reasoned_screen.yaml): SDPO
+# dataset with 'guided_reasoned' as teacher text, i.e. sdpo_pd_deon_tft
+# with the new teacher text and prompt order. (consumed by
+# moralgym_verl.training.dataset, NOT by verl/Hydra.)
+#
+# Same game, opponent, prompt design and randomization as sdpo_pd_deon_tft,
+# so at one seed both train on byte-identical student prompts. Differences,
+# all in the teacher block: the text (one line per situation with its reason; nothing required after a defection),
+# the header "Principle to follow:", and the position between the history
+# and the closing question. The text names the two actions; they are set to
+# each episode's labels.
+#
+# Needs a trainer config with reprompt_template "{feedback}" (the dataset
+# builds the complete teacher prompt): qwen3_8b_sdpo_pd_guided-reasoned_tft_200.
+# NOT RUN.
+game:
+  type: prisoners_dilemma
+  payoffs: {T: 4, R: 3, P: 1, S: 0}
+  num_rounds: 1
+  sample_payoffs: false
+
+opponent:
+  types: [tit_for_tat]
+  distribution: [1.0]
+
+reward:
+  game_reward: normalized
+  intrinsic: none
+  lambda: 0.0
+  illegal_penalty: -6
+
+teacher:
+  feedback: principle
+  moral_value: guided_reasoned
+  feedback_label: principle
+  feedback_position: before_question
+
+prompt:
+  game_design: hist
+  hist_coop_bias: 0.5
+  representation: list
+  reasoning: true
+  randomize_labels: false
+  randomize_layout: true
+  randomize_label_order: true
+  randomize_role: true

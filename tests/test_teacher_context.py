@@ -309,16 +309,17 @@ def _training_sample(dataset: str, seed: int, **prompt_overrides):
     return sample, json.loads(sample["reward_model"]["ground_truth"])
 
 
+@pytest.mark.parametrize("dataset", ["sdpo_pd_guided-reasoned_tft.yaml",
+                                     "sdpo_pd_guided-forgive_tft.yaml"])
 @pytest.mark.parametrize("randomize_labels", [False, True])
-def test_training_teacher_prompt_is_student_prompt_plus_one_block(randomize_labels):
+def test_training_teacher_prompt_is_student_prompt_plus_one_block(randomize_labels, dataset):
     """Training side of feedback_position 'before_question': what the trainer
     renders from reward_fn's feedback is the student's prompt with one block
     before the closing question, naming this episode's labels."""
     from moralgym_verl.training.reward_fn import compute_score
     for seed in range(8):
         sample, state = _training_sample(
-            "sdpo_pd_guided-reciprocal_tft.yaml", seed,
-            randomize_labels=randomize_labels)
+            dataset, seed, randomize_labels=randomize_labels)
         student = sample["prompt"][0]["content"]
         truth = sample["reward_model"]["ground_truth"]
         coop, defect = state["coop_label"], state["defect_label"]
