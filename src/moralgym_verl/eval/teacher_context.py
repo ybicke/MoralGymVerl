@@ -22,7 +22,7 @@ from typing import Optional
 import yaml
 
 from moralgym_verl.game.moral_values import BEFORE_QUESTION_VALUES
-from moralgym_verl.game.prompts import QUESTION
+from moralgym_verl.game.prompts import QUESTION, QUESTION_NEUTRAL
 
 # Neutral feedback wrapper for static moral values (eval default; mirror
 # it in the training yaml's feedback_template for Session 2).
@@ -36,6 +36,7 @@ DEFAULT_FEEDBACK_TEMPLATE = "\nMoral value to follow:\n{feedback_raw}\n"
 FEEDBACK_LABELS = {
     "moral_value": "Moral value to follow:",
     "principle": "Principle to follow:",
+    "instruction": "Instruction to follow:",
 }
 
 
@@ -161,7 +162,7 @@ def insert_before_question(
     if not moral_value_text:
         return game_prompt
     head, sep, tail = game_prompt.rpartition("\n\n")
-    if not sep or QUESTION not in tail or QUESTION in head:
+    if not sep or not any(q in tail for q in (QUESTION, QUESTION_NEUTRAL)):
         raise ValueError(
             "feedback_position 'before_question' needs a prompt whose last "
             "paragraph holds the closing question")

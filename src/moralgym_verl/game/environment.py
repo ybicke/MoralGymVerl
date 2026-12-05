@@ -144,6 +144,10 @@ class EpisodeConfig:
     # the classic games, whose prompts carry no narrative by design.
     game_description: bool = False
 
+    # Classic games: False drops "in order to achieve the highest possible
+    # score in points" from the closing question (prompts.QUESTION_NEUTRAL).
+    score_question: bool = True
+
     def __post_init__(self) -> None:
         # Paradigm-specific field validation lives with the Game
         # implementation. Lazy import: the game modules import this one.

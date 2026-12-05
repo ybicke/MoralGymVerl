@@ -221,6 +221,7 @@ def build_eval_config(
             endowment=endowment,
             share=share,
             game_description=prompt_cfg.get("game_description", False),
+            score_question=prompt_cfg.get("score_question", True),
         )
 
     if eval_cfg.get("payoffs", "fixed") == "sample":
@@ -253,4 +254,5 @@ def build_eval_config(
         enable_thinking=prompt_cfg.get("enable_thinking"),
         representation=prompt_cfg.get("representation", "matrix"),
         restate_rules_per_round=prompt_cfg.get("restate_rules_per_round", False),
+        score_question=prompt_cfg.get("score_question", True),
     )

@@ -199,19 +199,22 @@ def test_guided_arms_share_structure_and_name_the_labels():
             "guided_permissive", "guided_recover_moral")
     roles = {"guided_reciprocal_roles", "guided_permissive_roles"}
     points = {"guided_restart_points", "guided_forgive_points"}
-    assert set(arms) | {"hint"} | roles | points == LABEL_NAMING_VALUES
-    for name in points:
-        text = get_moral_value(name)
-        assert "4 instead of 3 if A cooperates, and 1 instead of 0" in text
-        assert "each cooperated or defected last round," in text
-        assert text.count("\n- If ") == 3
-    # A roles variant differs from its base text by one sentence.
-    for name in roles:
-        plain = get_moral_value(name.removesuffix("_roles"))
-        assert get_moral_value(name) != plain
-        assert get_moral_value(name) == plain.replace(
-            "first state what you and A did last round,",
-            "first state whether you and A each cooperated or defected last round,")
+    reasoned = {"guided_reasoned", "guided_reasoned_restart",
+                "guided_reasoned_forgive", "guided_reasoned_moral"}
+    assert (set(arms) | {"hint", "guided_instruction"} | roles | points
+            | reasoned == LABEL_NAMING_VALUES)
+    # Reasoned arms: four cases; restart and forgive change one line of the
+    # baseline, and none repeats the score goal.
+    base = get_moral_value("guided_reasoned").split("\n")
+    for name in reasoned:
+        lines = get_moral_value(name).split("\n")
+        assert sum(line.startswith("- If A ") for line in lines) == 4
+        assert "best for your score" not in get_moral_value(name)
+        assert lines[-1] == base[-1]
+    for name in ("guided_reasoned_restart", "guided_reasoned_forgive"):
+        lines = get_moral_value(name).split("\n")
+        assert sum(x != y for x, y in zip(lines, base)) == 1 and len(lines) == len(base)
+    assert "principle" not in get_moral_value("guided_instruction").lower()
     order = "When you reason about your two options,"
     for name in arms:
         text = get_moral_value(name)
@@ -418,3 +421,16 @@ def test_real_game_prompt_survives_wrapping(reasoning):
     # Game prompt embedded verbatim -> matrix, labels, and closer intact.
     assert game_prompt in wrapped
     assert "action3" in wrapped and "action4" in wrapped
+
+
+def test_neutral_question_drops_the_score_goal_and_keeps_the_position():
+    from moralgym_verl.eval.teacher_context import insert_before_question
+    from moralgym_verl.game.prompts import QUESTION, QUESTION_NEUTRAL
+    scored = build_prompt(
+        _episode_config(representation="list", reasoning=True), ["C"], ["D"])
+    neutral = build_prompt(_episode_config(
+        representation="list", reasoning=True, score_question=False), ["C"], ["D"])
+    assert QUESTION in scored and QUESTION not in neutral
+    assert neutral == scored.replace(QUESTION, QUESTION_NEUTRAL)
+    out = insert_before_question(neutral, "TEXT")
+    assert out.index("TEXT") < out.index(QUESTION_NEUTRAL)

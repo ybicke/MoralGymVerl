@@ -73,6 +73,7 @@ CFG_OVERRIDES = [
     ("representation", "prompt", "representation"),
     ("restate_rules", "prompt", "restate_rules_per_round"),
     ("game_description", "prompt", "game_description"),
+    ("score_question", "prompt", "score_question"),
     ("enable_thinking", "prompt", "enable_thinking"),
     ("backend", "evaluation", "backend"),
     ("temperature", "evaluation", "temperature"),
@@ -633,6 +634,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="public_goods only: prepend the mechanism "
                              "preamble to the table/prose payoff block "
                              "(docs/pgg_design.md §9.4). on|off.")
+    parser.add_argument("--score-question", type=_bool_arg, default=None,
+                        metavar="true|false",
+                        help="Classic games: false asks 'What action would "
+                             "you take?' without the score goal (default "
+                             "true).")
     parser.add_argument("--backend", choices=["hf", "vllm"], default=None,
                         help="Generation backend (default vllm: all episodes "
                              "advance in lockstep, one batch per round). "
@@ -816,6 +822,7 @@ def build_metadata(
         # both change what the model sees, so a result file must say.
         "enable_thinking": cfg.get("prompt", {}).get("enable_thinking"),
         "game_description": cfg.get("prompt", {}).get("game_description", False),
+        "score_question": cfg.get("prompt", {}).get("score_question", True),
         "show_horizon": cfg.get("prompt", {}).get("show_horizon", False),
         # Multi-round rules-retention arm; inert at num_rounds=1 (no round >= 2),
         # but recorded unconditionally so cells stay distinguishable.

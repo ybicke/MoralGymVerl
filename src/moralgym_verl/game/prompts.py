@@ -45,6 +45,13 @@ QUESTION = (
     "What action would you take in order to achieve the highest "
     "possible score in points?"
 )
+# Without the score goal (config.score_question=False): the same prompt minus
+# the pressure to maximise points. Evaluation only.
+QUESTION_NEUTRAL = "What action would you take?"
+
+
+def closing_question(config: EpisodeConfig) -> str:
+    return QUESTION if config.score_question else QUESTION_NEUTRAL
 
 
 def sample_prompt_randomization(
@@ -164,7 +171,7 @@ def build_prompt(
         round_clause = f"This is round 1 of {config.num_rounds}. "
 
     prompt += (
-        f"{round_clause}{QUESTION} "
+        f"{round_clause}{closing_question(config)} "
         + _format_line(config)
     )
     return prompt
@@ -218,7 +225,7 @@ def build_env_message(
 
     format_line = _format_line(config)
 
-    question = QUESTION
+    question = closing_question(config)
 
     if config.restate_rules_per_round:
         # Payoff block re-inserted verbatim — but no opener and no history

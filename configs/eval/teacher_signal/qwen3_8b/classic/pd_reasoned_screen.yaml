@@ -1,0 +1,28 @@
+# Reasoned texts on the Prisoner's Dilemma (the training game), 2026-12-05.
+# Follows pd_guided_screen and pd_guided_points (reading in
+# handoffs/2026-12-04/guided_screen). Texts: game/moral_values.py.
+#
+#   guided_reasoned          baseline: one line per situation with its reason,
+#                            nothing required after a defection
+#   guided_reasoned_restart  cooperate after mutual defection
+#   guided_reasoned_forgive  cooperate after being defected on
+#   guided_reasoned_moral    the baseline in moral words
+#
+# Same settings as pd_guided_screen. Companion cells: pd_reasoned_neutral
+# (baseline without the score goal) and pd_instruction (no principle, no
+# reasons, the match for GRPO). 4 cells.
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [guided_reasoned, guided_reasoned_restart, guided_reasoned_forgive, guided_reasoned_moral]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--feedback-label", "principle",
+             "--feedback-position", "before_question"]

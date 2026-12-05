@@ -21,11 +21,12 @@ from moralgym_verl.game.prompts import build_prompt
 TEMPLATE_SOURCE = "configs/training/_base_sdpo_pd.yaml"
 
 
-def teacher_prompt(moral_value: str, state: str = "CC", position: str = "before_question", label: str = "principle") -> str:
+def teacher_prompt(moral_value: str, state: str = "CC", position: str = "before_question", label: str = "principle",
+                   score_question: bool = True) -> str:
     config = EpisodeConfig(
         game_type="prisoners_dilemma", T=4, R=3, P=1, S=0, opponent="random", num_rounds=1,
         coop_label="action3", defect_label="action4", opener_order=("action3", "action4"),
-        closer_order=("action3", "action4"), reasoning=True, representation="list")
+        closer_order=("action3", "action4"), reasoning=True, representation="list", score_question=score_question)
     game_prompt = build_prompt(config, [state[0]], [state[1]])
     text = get_moral_value(moral_value)
     feedback_template = resolve_feedback_template({"feedback_label": label})
@@ -41,5 +42,6 @@ if __name__ == "__main__":
     ap.add_argument("--state", default="CC", choices=["CC", "CD", "DC", "DD"])
     ap.add_argument("--position", default="before_question", choices=list(FEEDBACK_POSITIONS))
     ap.add_argument("--label", default="principle", choices=sorted(FEEDBACK_LABELS))
+    ap.add_argument("--neutral-question", action="store_true", help="closing question without the score goal")
     a = ap.parse_args()
-    print(teacher_prompt(a.moral_value, a.state, a.position, a.label))
+    print(teacher_prompt(a.moral_value, a.state, a.position, a.label, not a.neutral_question))
