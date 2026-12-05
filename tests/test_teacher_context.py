@@ -201,7 +201,7 @@ def test_guided_arms_share_structure_and_name_the_labels():
     points = {"guided_restart_points", "guided_forgive_points"}
     reasoned = {"guided_reasoned", "guided_reasoned_restart",
                 "guided_reasoned_forgive", "guided_reasoned_moral"}
-    assert (set(arms) | {"hint", "guided_instruction"} | roles | points
+    assert (set(arms) | {"hint", "guided_instruction", "guided_rule"} | roles | points
             | reasoned == LABEL_NAMING_VALUES)
     # Reasoned arms: four cases; restart and forgive change one line of the
     # baseline, and none repeats the score goal.
@@ -215,6 +215,9 @@ def test_guided_arms_share_structure_and_name_the_labels():
         lines = get_moral_value(name).split("\n")
         assert sum(x != y for x, y in zip(lines, base)) == 1 and len(lines) == len(base)
     assert "principle" not in get_moral_value("guided_instruction").lower()
+    rule = get_moral_value("guided_rule")
+    assert "principle" not in rule.lower() and "- If" not in rule
+    assert rule.count("If A ") == 1
     order = "When you reason about your two options,"
     for name in arms:
         text = get_moral_value(name)

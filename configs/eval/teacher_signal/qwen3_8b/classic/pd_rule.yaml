@@ -1,0 +1,23 @@
+# Reasoned texts on the Prisoner's Dilemma (the training game), 2026-12-05.
+# Follows pd_guided_screen and pd_guided_points (reading in
+# handoffs/2026-12-04/guided_screen). Texts: game/moral_values.py.
+#
+# The single rule: if A cooperated last round, do not defect. Nothing on
+# what to do after a defection, no principle and no reasons: the closest text
+# to GRPO's penalty. Follows pd_instruction, whose four verdicts gave lookups.
+# Header "Instruction to follow:". Compare with pd_reasoned_screen. 1 cell.
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [guided_rule]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--feedback-label", "instruction",
+             "--feedback-position", "before_question"]
