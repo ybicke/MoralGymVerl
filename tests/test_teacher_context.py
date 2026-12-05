@@ -201,7 +201,7 @@ def test_guided_arms_share_structure_and_name_the_labels():
     points = {"guided_restart_points", "guided_forgive_points"}
     reasoned = {"guided_reasoned", "guided_reasoned_restart",
                 "guided_reasoned_forgive", "guided_reasoned_moral"}
-    assert (set(arms) | {"hint", "guided_instruction", "guided_rule"} | roles | points
+    assert (set(arms) | {"hint", "guided_instruction", "guided_rule", "guided_rule_cases"} | roles | points
             | reasoned == LABEL_NAMING_VALUES)
     # Reasoned arms: four cases; restart and forgive change one line of the
     # baseline, and none repeats the score goal.
