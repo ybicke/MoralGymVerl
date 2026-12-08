@@ -1,0 +1,47 @@
+# Plain rule as teacher text (2026-12-05 design, screened in
+# configs/eval/teacher_signal/qwen3_8b/classic/pd_rule_cases.yaml): SDPO
+# dataset with 'guided_rule_cases', i.e. sdpo_pd_deon_tft with the new
+# teacher text and prompt order. (consumed by
+# moralgym_verl.training.dataset, NOT by verl/Hydra.)
+#
+# The text is the one rule GRPO's penalty enforces and nothing else: "if A
+# cooperated last round, do not defect", "if A defected, there is no
+# instruction". No principle and no reasons, header "Instruction to follow:".
+# Same game, opponent, prompt design and randomization as sdpo_pd_deon_tft
+# and sdpo_pd_guided-reasoned_tft, so at one seed all train on byte-identical
+# student prompts and differ only in the teacher block.
+#
+# Needs a trainer config with reprompt_template "{feedback}" (the dataset
+# builds the complete teacher prompt): qwen3_8b_sdpo_pd_guided-rule_tft_200.
+# NOT RUN.
+game:
+  type: prisoners_dilemma
+  payoffs: {T: 4, R: 3, P: 1, S: 0}
+  num_rounds: 1
+  sample_payoffs: false
+
+opponent:
+  types: [tit_for_tat]
+  distribution: [1.0]
+
+reward:
+  game_reward: normalized
+  intrinsic: none
+  lambda: 0.0
+  illegal_penalty: -6
+
+teacher:
+  feedback: principle
+  moral_value: guided_rule_cases
+  feedback_label: instruction
+  feedback_position: before_question
+
+prompt:
+  game_design: hist
+  hist_coop_bias: 0.5
+  representation: list
+  reasoning: true
+  randomize_labels: false
+  randomize_layout: true
+  randomize_label_order: true
+  randomize_role: true

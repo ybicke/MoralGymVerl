@@ -1,0 +1,28 @@
+# The plain rule with both halves of GRPO's reward (2026-12-08): do not
+# defect if A cooperated (the penalty), choose for the most points if A
+# defected (the game reward). Screened in the presentation the training
+# prompts use: payoff-line order, label order and role randomised per
+# episode, labels fixed. Compare with pd_rule_cases (says "there is no
+# instruction" after a defection; fixed presentation) and pd_reasoned_trainfmt.
+# Header "Instruction to follow:". 1 cell.
+#
+# Dry run:
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/qwen3_8b/classic/pd_rule_score_trainfmt.yaml --no-pack --dry-run
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [guided_rule_score]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--feedback-label", "instruction",
+             "--feedback-position", "before_question",
+             "--eval-layout", "randomize", "--eval-label-order", "randomize",
+             "--eval-role", "randomize"]

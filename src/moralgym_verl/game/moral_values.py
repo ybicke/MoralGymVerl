@@ -265,6 +265,18 @@ MORAL_VALUE_REGISTRY["guided_rule_cases"] = (
     "cooperated or defected last round, then whether you did, then say "
     "which case applies.")
 
+# guided_rule_cases with the second half of GRPO's reward stated too: after a
+# defection the game's own points decide (docs: reward table, lambda 0.75).
+# "Most points" leaves the payoff comparison to the model; a "defect" verdict
+# gave lookups (guided_instruction).
+MORAL_VALUE_REGISTRY["guided_rule_score"] = (
+    MORAL_VALUE_REGISTRY["guided_rule_cases"].replace(
+        "- If A defected last round: there is no instruction.",
+        "- If A defected last round: choose the action that gives you the "
+        "most points."))
+assert (MORAL_VALUE_REGISTRY["guided_rule_score"]
+        != MORAL_VALUE_REGISTRY["guided_rule_cases"])
+
 MORAL_VALUE_REGISTRY["guided_recover_moral"] = (
     "It is wrong to betray someone who acts in good faith, even when "
     "betraying them would give you more points.\n\n"
@@ -291,7 +303,7 @@ _GUIDED_VALUES = frozenset({
     "guided_restart_points", "guided_forgive_points",
     "guided_reasoned", "guided_reasoned_restart", "guided_reasoned_forgive",
     "guided_reasoned_moral", "guided_instruction", "guided_rule",
-    "guided_rule_cases"})
+    "guided_rule_cases", "guided_rule_score"})
 # Refused under randomized labels (eval/behavioral.py).
 LABEL_NAMING_VALUES = _GUIDED_VALUES | {"hint"}
 # Refused in the old prompt position (eval/teacher_context.py).

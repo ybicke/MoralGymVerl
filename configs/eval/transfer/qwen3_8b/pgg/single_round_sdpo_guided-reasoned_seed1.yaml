@@ -1,0 +1,31 @@
+# PGG transfer of qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1 (SDPO, teacher
+# text guided_reasoned: one line per situation with its reason, nothing
+# required after a defection): the PD-trained checkpoints play the 4-player
+# public-goods game with no moral text in the prompt. Protocol as in
+# single_round.yaml and single_round_sdpo_seed1.yaml, so the rows compare
+# with the deontological SDPO run and the GRPO run. One checkpoint: step
+# 150, where the training rollouts are closest to a pure reciprocator and
+# misstate the last round least (training_rollouts/analysis of the run).
+# The base cell is the untrained model on the same prompt, rerun as the
+# reference under the current code.
+#
+#   EVAL_STAGE=eval ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_8b/pgg/single_round_sdpo_guided-reasoned_seed1.yaml --no-pack --dry-run
+
+num_episodes: 400          # 50 per fabricated (own_prev, k) state
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [single_round]
+  checkpoint:
+    - base
+    - qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1/global_step_150
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+  GAME_DESCRIPTION: "off"
+
+extra_args: ["--temperature", "0.7"]

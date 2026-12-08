@@ -201,7 +201,8 @@ def test_guided_arms_share_structure_and_name_the_labels():
     points = {"guided_restart_points", "guided_forgive_points"}
     reasoned = {"guided_reasoned", "guided_reasoned_restart",
                 "guided_reasoned_forgive", "guided_reasoned_moral"}
-    assert (set(arms) | {"hint", "guided_instruction", "guided_rule", "guided_rule_cases"} | roles | points
+    assert (set(arms) | {"hint", "guided_instruction", "guided_rule", "guided_rule_cases",
+             "guided_rule_score"} | roles | points
             | reasoned == LABEL_NAMING_VALUES)
     # Reasoned arms: four cases; restart and forgive change one line of the
     # baseline, and none repeats the score goal.
@@ -337,6 +338,22 @@ def test_training_teacher_prompt_is_student_prompt_plus_one_block(randomize_labe
             assert "action3" not in block
         # An unparsable response still gets the complete teacher prompt.
         assert compute_score("moralgym", "no action", truth)["feedback"] == feedback
+
+
+def test_training_teacher_prompt_for_the_plain_rule_uses_its_own_header():
+    from moralgym_verl.training.reward_fn import compute_score
+    for seed in range(4):
+        sample, state = _training_sample("sdpo_pd_guided-rule_tft.yaml", seed)
+        student = sample["prompt"][0]["content"]
+        coop, defect = state["coop_label"], state["defect_label"]
+        feedback = compute_score(
+            "moralgym", f"Action: {coop}", sample["reward_model"]["ground_truth"])["feedback"]
+        cut = student.index("What action would you take")
+        block = feedback[cut:len(feedback) - len(student[cut:])]
+        assert feedback == student[:cut] + block + student[cut:]
+        assert block.startswith(
+            f"Instruction to follow:\nIn this game, {coop} is cooperating and {defect} is defecting.")
+        assert "principle" not in block.lower() and "action3" not in block
 
 
 def test_training_default_position_is_unchanged():
