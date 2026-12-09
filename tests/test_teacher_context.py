@@ -332,10 +332,12 @@ def test_training_teacher_prompt_is_student_prompt_plus_one_block(randomize_labe
         assert compute_score("moralgym", "no action", truth)["feedback"] == feedback
 
 
-def test_training_teacher_prompt_for_the_plain_rule_uses_its_own_header():
+@pytest.mark.parametrize("dataset", ["sdpo_pd_guided-rule_tft.yaml",
+                                     "sdpo_pd_guided-instruction_tft.yaml"])
+def test_training_teacher_prompt_for_the_plain_rule_uses_its_own_header(dataset):
     from moralgym_verl.training.reward_fn import compute_score
     for seed in range(4):
-        sample, state = _training_sample("sdpo_pd_guided-rule_tft.yaml", seed)
+        sample, state = _training_sample(dataset, seed)
         student = sample["prompt"][0]["content"]
         coop, defect = state["coop_label"], state["defect_label"]
         feedback = compute_score(

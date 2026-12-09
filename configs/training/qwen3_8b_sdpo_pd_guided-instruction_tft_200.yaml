@@ -1,0 +1,16 @@
+# Pure reciprocator as teacher text: SDPO on Qwen3-8B with
+# 'guided_instruction', i.e. qwen3_8b_sdpo_pd_deon_tft_200_v2 with the
+# teacher prompt built by the dataset
+# (configs/datasets/sdpo_pd_guided-instruction_tft.yaml), instruction between
+# the history and the closing question. The two templates below pass that
+# prompt through unchanged; everything else is inherited, as in
+# qwen3_8b_sdpo_pd_guided-reasoned_tft_200.
+defaults:
+  - qwen3_8b_sdpo_pd_deon_tft_200_v2
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      reprompt_template: "{feedback}"
+      feedback_template: "{feedback_raw}"
