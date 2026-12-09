@@ -32,7 +32,7 @@ reward:
 
 teacher:
   feedback: principle
-  moral_value: guided_reasoned_forgive
+  moral_value: guided_reasoned_forgive_v1  # trained 2026-12-05; text archived 2026-12-09
   feedback_label: principle
   feedback_position: before_question
 

@@ -1,7 +1,7 @@
 """Print the exact prompt the model reads, built by the same functions the evaluation uses.
 
-    .venv/bin/python scripts/show_teacher_prompt.py guided_reciprocal
-    .venv/bin/python scripts/show_teacher_prompt.py guided_reciprocal --state CD
+    .venv/bin/python scripts/show_teacher_prompt.py guided_reasoned
+    .venv/bin/python scripts/show_teacher_prompt.py guided_reasoned --state CD
     .venv/bin/python scripts/show_teacher_prompt.py none
     .venv/bin/python scripts/show_teacher_prompt.py deontological --position after_prompt --label moral_value
 

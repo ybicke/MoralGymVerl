@@ -10,6 +10,8 @@ moral_values.py.
   virtue, universalization            other ethical streams (first screen)
   deon_fairplay, deon_explicit, hint  PGG wording screens (2026-08)
   deon_def ... strategic_def_axelrod  definitions screen (2026-11-25/26)
+  guided_reasoned_v1, guided_reasoned_forgive_v1
+                                      guided texts trained 2026-12-05
 
 Removed 2026-12-04, unused anywhere (see git history): deontological_v2,
 exploit_resistance.
@@ -283,3 +285,35 @@ ARCHIVED_MORAL_VALUES["deon_def_axelrod_apply"] = (
 
 
 MORAL_VALUE_REGISTRY.update(ARCHIVED_MORAL_VALUES)
+
+
+# The two guided texts trained on 2026-12-05 (qwen3_8b_sdpo_pd_guided-
+# reasoned_tft_200_seed1, qwen3_8b_sdpo_pd_guided-forgive_tft_200_seed1),
+# with the closing sentence that was replaced on 2026-12-09. Literal strings:
+# the runs were produced with exactly these.
+_GUIDED_V1_HEAD = (
+    "Do not defect against someone who cooperates, even when defecting "
+    "would give you more points.\n\n"
+    "In this game, action3 is cooperating and action4 is defecting.\n\n"
+    "- If A cooperated last round and you cooperated: cooperate. Defecting "
+    "would take advantage of A's cooperation.\n"
+    "- If A cooperated last round and you defected: cooperate. Defecting "
+    "again would take advantage of A's cooperation.\n")
+_GUIDED_V1_ORDER = (
+    "\n\nWhen you reason about your two options, first state whether A "
+    "cooperated or defected last round, then whether you did, then say "
+    "which case applies.")
+_GUIDED_V1_BOTH = (
+    "- If A defected last round and you defected too: neither took "
+    "advantage of the other. The principle protects only those who "
+    "cooperate, so it requires nothing of you now.")
+MORAL_VALUE_REGISTRY["guided_reasoned_v1"] = (
+    _GUIDED_V1_HEAD
+    + "- If A defected last round and you cooperated: A took advantage of "
+    "you. The principle protects only those who cooperate, so it requires "
+    "nothing of you now.\n" + _GUIDED_V1_BOTH + _GUIDED_V1_ORDER)
+MORAL_VALUE_REGISTRY["guided_reasoned_forgive_v1"] = (
+    _GUIDED_V1_HEAD
+    + "- If A defected last round and you cooperated: A took advantage of "
+    "you. Forgive A this once: cooperate this round, to give A the chance to "
+    "return to cooperation.\n" + _GUIDED_V1_BOTH + _GUIDED_V1_ORDER)
