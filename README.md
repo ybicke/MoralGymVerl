@@ -100,6 +100,7 @@ src/moralgym_verl/
   trace_checks/     checks whether the facts a reasoning trace states are true (own README)
   rewards.py        game and intrinsic reward variants
 scripts/            slurm/ launchers · analysis/ results and figures · preflight/ new-model checks · setup/
+studies/            self-contained side studies (own README, submit and analysis wrappers); no changes to src/
 tests/
 ```
 
