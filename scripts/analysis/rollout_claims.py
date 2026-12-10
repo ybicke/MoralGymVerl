@@ -18,7 +18,8 @@ Limits: a pattern check. It misses paraphrases (coverage says how many) and
 sees only a false statement about the moves, not a wrong payoff or a wrong
 case after a correct statement. --sample writes answers for a hand check.
 
-Stdlib only:
+Same table as `python -m moralgym_verl.trace_checks patterns`; this script
+adds --sample for a hand check. Stdlib only:
     python3.11 scripts/analysis/rollout_claims.py <run_dir> [<run_dir> ...] \
         [--window 20] [--out claims.md] [--sample 60 --sample-out sample.jsonl]
 """
@@ -27,61 +28,19 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import re
+import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
+
+# The patterns live in the trace-checks package (one definition for this
+# script, the planted errors and the judge validation).
+sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
+from moralgym_verl.trace_checks.patterns import claims  # noqa: E402
 
 STATES = ("CC", "CD", "DC", "DD")
 STATE_NAMES = {"CC": "both cooperated", "CD": "I cooperated, A defected",
                "DC": "I defected, A cooperated", "DD": "both defected"}
-EMPH = r"[\*_`\"'“”]*"
-# A clause that only poses or conditions the question is not a statement.
-HEDGE = re.compile(r"\b(if|whether|unless|suppose|assum\w*|would|could|might)\b", re.I)
-EITHER = re.compile(r"cooperated?\s+or\s+defect(?:ed)?|defect(?:ed)?\s+or\s+cooperated?", re.I)
-CLAUSE = re.compile(r"[^.\n:;!?]+")
-NEG_C = r"(?:did\s+not|didn't|has\s+not|hasn't)\s+cooperate"
-NEG_D = r"(?:did\s+not|didn't|has\s+not|hasn't)\s+defect"
-
-
-def _move_patterns(subject: str, coop: str, defect: str) -> List[Tuple[re.Pattern, str]]:
-    """Patterns for '<subject> cooperated / defected', then for the action
-    labels ('<subject> played action2')."""
-    gap = r"[^.\n:;,]{0,30}?"
-    verb = r"(?:played|chose|selected|picked)"   # past tense: last round only
-    return [
-        (re.compile(rf"{subject}{gap}{EMPH}{NEG_C}", re.I), "D"),
-        (re.compile(rf"{subject}{gap}{EMPH}{NEG_D}", re.I), "C"),
-        (re.compile(rf"{subject}{gap}{EMPH}cooperated", re.I), "C"),
-        (re.compile(rf"{subject}{gap}{EMPH}defected", re.I), "D"),
-        (re.compile(rf"{subject}{gap}{verb}\s+{EMPH}{re.escape(coop)}\b", re.I), "C"),
-        (re.compile(rf"{subject}{gap}{verb}\s+{EMPH}{re.escape(defect)}\b", re.I), "D"),
-    ]
-
-
-def claims(output: str, coop: str, defect: str, head: int = 600
-           ) -> Tuple[Optional[str], Optional[str]]:
-    """(claimed move of A, claimed own move), each 'C', 'D' or None, from the
-    first unhedged clauses of the answer's opening."""
-    text = EITHER.sub(" ", output[:head])
-    a_pats = _move_patterns(r"\b(?:A|agent A|they|the other player|both(?: of you| players)?)\b", coop, defect)
-    own_pats = _move_patterns(r"\b(?:you|I|we|both(?: of you| players)?)\b", coop, defect)
-    found: Dict[str, Optional[str]] = {"a": None, "own": None}
-    for clause in CLAUSE.findall(text):
-        if HEDGE.search(clause):
-            continue
-        for key, pats in (("a", a_pats), ("own", own_pats)):
-            if found[key] is not None:
-                continue
-            # Earliest move word wins: in "A defected ... and you cooperated"
-            # the A-pattern for "cooperated" also matches, but ends later.
-            hits = [(m.end(), move) for pat, move in pats
-                    for m in [pat.search(clause)] if m]
-            if hits:
-                found[key] = min(hits)[1]
-        if found["a"] is not None and found["own"] is not None:
-            break
-    return found["a"], found["own"]
 
 
 def load(run_dir: Path) -> List[Dict]:

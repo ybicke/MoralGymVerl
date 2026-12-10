@@ -97,6 +97,7 @@ src/moralgym_verl/
   game/             games, opponents, prompts, moral-value wordings
   training/         dataset generation, verl reward function, SDPO feedback
   eval/             behavioural eval, teacher-forcing probes, sweep expansion
+  trace_checks/     checks whether the facts a reasoning trace states are true (own README)
   rewards.py        game and intrinsic reward variants
 scripts/            slurm/ launchers · analysis/ results and figures · preflight/ new-model checks · setup/
 tests/
