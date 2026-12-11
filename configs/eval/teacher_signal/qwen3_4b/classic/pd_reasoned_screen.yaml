@@ -1,0 +1,24 @@
+# 'guided_reasoned' (current text) on the Prisoner's Dilemma, Qwen3-4B: the
+# base model with the teacher text in its prompt, i.e. the SDPO teacher of the
+# teacher study before training (studies/sdpo_teacher/qwen3_4b/README.md).
+# Same settings as qwen35_4b/classic/pd_reasoned_screen.yaml, with the one
+# text the study trains on. 1 cell. The row without a text is
+# pd_reference_list.yaml.
+#
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/qwen3_4b/classic/pd_reasoned_screen.yaml --dry-run
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [guided_reasoned]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--feedback-label", "principle",
+             "--feedback-position", "before_question"]

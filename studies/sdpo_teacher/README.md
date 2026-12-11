@@ -3,32 +3,40 @@
 Why does the reasoning in the traces degrade during SDPO training, and which setting of the
 SDPO objective prevents it?
 
-Baseline: `qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1` (Qwen3-8B, PD against tit-for-tat,
-teacher text `guided_reasoned`, 200 steps). Before training the base model with the teacher
-text states the last round correctly in 99-100% of answers. During training the student's
-false statements about the last round reach 38% (both defected, steps 81-100) and the answers
-shrink from about 1,500 to 220-340 characters.
+The study runs per model. Each model has a folder here with its overview (runs, commands,
+status, results) and a `study.env` that the wrappers read.
+
+| Model | Folder | Teacher text | Role |
+|---|---|---|---|
+| Qwen3-4B | [`qwen3_4b/`](qwen3_4b/README.md) | `guided_reasoned` (current) | main line: screen, baseline, settings |
+| Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned_v1` (archived) | where the degradation was observed; one setting prepared |
 
 ## What belongs to the study
 
 | Part | Where | Note |
 |---|---|---|
-| Run configs | `configs/training/qwen3_8b_sdpo_pd_guided-reasoned-<setting>_tft_200.yaml` | flat, as the launcher and Hydra require; each inherits the baseline and changes one setting |
-| Submit | `studies/sdpo_teacher/submit.sh <setting>` | wrapper around the main launcher, pins the baseline's dataset |
-| Per-run results | `eval_results/post_training/<run>/` | the repository's naming contract |
-| Comparison | `studies/sdpo_teacher/analyze.sh` → `eval_results/post_training/comparison/sdpo_teacher/` | baseline and study runs side by side |
+| Overview per model | `studies/sdpo_teacher/<model>/README.md` | every run of that model: config, command, status, results |
+| Run configs | `configs/training/<model>_sdpo_pd_<arm>[-<setting>]_tft_<steps>.yaml` | flat, as the launcher and Hydra require; a setting inherits the baseline and changes one key |
+| Screens of the base model | `configs/eval/teacher_signal/<model>/classic/` | the repository's sweep contract (path = identity) |
+| Submit a training run | `studies/sdpo_teacher/submit.sh <model> <setting>` | wrapper around the main launcher, pins the baseline's dataset |
+| Per-run results | `eval_results/post_training/<run>/`, `eval_results/teacher_signal/<model>/` | the repository's naming contract |
+| Comparison | `studies/sdpo_teacher/analyze.sh <model>` → `eval_results/post_training/comparison/sdpo_teacher/<model>/` | baseline and settings side by side |
 
-The study changes nothing in `src/`, in the main launcher or in the SDPO fork. General tools it
+Configs and results cannot move into this folder: the launchers resolve them by name from the
+paths above. The per-model overview is the one place that lists them together.
+
+The study changes nothing in `src/`, in the main launchers or in the SDPO fork. General tools it
 needs (the trace checks in `src/moralgym_verl/trace_checks/`, the scripts in
 `scripts/analysis/`) stay where they are and are only called from here.
 
-## Runs
+## Settings
 
-Each run differs from the baseline in one setting, at the same seed and with the same prompts.
+Each setting differs from its model's baseline in one key under
+`actor_rollout_ref.actor.self_distillation`, at the same seed and with the same prompts.
 
-| Setting | Changed key (`actor_rollout_ref.actor.self_distillation`) | Baseline | Hypothesis | Status |
-|---|---|---|---|---|
-| `frozenteacher` | `teacher_update_rate: 0.0` | 0.05 | the EMA teacher follows the student, so the target stops being the sound base model | prepared, not submitted |
+| Setting | Changed key | Baseline | Hypothesis |
+|---|---|---|---|
+| `frozenteacher` | `teacher_update_rate: 0.0` | 0.05 | the EMA teacher follows the student, so the target stops being the sound base model |
 
 Candidates, not prepared: `ema001` (`teacher_update_rate: 0.01`), `fwdkl` (`alpha: 0.0`),
 `revkl` (`alpha: 1.0`), shorter answers.
@@ -60,9 +68,9 @@ are training rollouts (temperature 1.0, shuffled prompts), not checkpoint evalua
 Planned: a judge model with closed questions and the true facts in its prompt, validated on
 human labels and planted errors, then all runs re-scored with it.
 
-## Adding a setting
+## Adding a setting or a model
 
-1. Add `configs/training/qwen3_8b_sdpo_pd_guided-reasoned-<setting>_tft_200.yaml`, inheriting
-   the baseline, with the one changed key and the two pass-through templates.
-2. Add `<setting>` to `SETTINGS` in `submit.sh`, the run to `RUNS` in `analyze.sh` and a row to
-   the table above.
+- Setting: add `configs/training/<model>_sdpo_pd_<arm>-<setting>_tft_<steps>.yaml`, inheriting the
+  baseline, with the one changed key and the two pass-through templates. Add a row to the
+  settings table above and to the model's overview. The wrappers find it by name.
+- Model: add `<model>/study.env` (MODEL, ARM, STEPS), a baseline config and an overview.

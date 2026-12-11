@@ -1,0 +1,28 @@
+# SDPO teacher study, Qwen3-4B with a frozen teacher
+# (studies/sdpo_teacher/qwen3_4b/README.md): the baseline
+# qwen3_4b_sdpo_pd_guided-reasoned2_tft_150 with teacher_update_rate 0.0
+# instead of 0.05. One changed setting, to test whether the reasoning errors
+# come from the EMA teacher following the student. NOT RUN.
+#
+# At 0.05 the teacher keeps 0.95^n of the initial model: 36% at step 20, 5% at
+# step 60, below 1% from step 100. At 0.0 dp_actor._update_teacher returns
+# before touching the weights, so the teacher stays the reference module with
+# its LoRA at initialisation (B = 0), i.e. the base model with the teacher
+# text in its prompt. Read from the code, not yet confirmed in a run.
+#
+# Submit through the study wrapper, which pins the baseline's dataset (it
+# cannot be derived from a run name that carries the setting):
+#   bash studies/sdpo_teacher/submit.sh qwen3_4b frozenteacher
+#
+# The two templates are repeated here because the launcher's pairing guard
+# reads them from this file only, not from inherited configs.
+defaults:
+  - qwen3_4b_sdpo_pd_guided-reasoned2_tft_150
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      teacher_update_rate: 0.0
+      reprompt_template: "{feedback}"
+      feedback_template: "{feedback_raw}"

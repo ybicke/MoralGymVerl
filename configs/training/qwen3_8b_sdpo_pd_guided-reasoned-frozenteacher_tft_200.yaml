@@ -11,11 +11,11 @@
 #
 # The arm field carries the study setting (-frozenteacher), so the dataset can
 # no longer be derived from the run name. Submit through the study wrapper,
-#   bash studies/sdpo_teacher/submit.sh frozenteacher
+#   bash studies/sdpo_teacher/submit.sh qwen3_8b frozenteacher
 # which sets DATASET_CONFIG=sdpo_pd_guided-reasoned_tft: the same prompts as
 # the baseline at the same seed, and the baseline's W&B group. Submitted
 # directly without it the launcher stops (no dataset config of that name).
-# Part of the SDPO teacher study, studies/sdpo_teacher/README.md.
+# Part of the SDPO teacher study, studies/sdpo_teacher/qwen3_8b/README.md.
 #
 # The two templates are repeated here because the launcher's pairing guard
 # reads them from this file only, not from inherited configs.

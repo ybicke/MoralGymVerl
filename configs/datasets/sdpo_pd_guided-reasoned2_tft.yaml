@@ -1,0 +1,44 @@
+# SDPO dataset with the CURRENT 'guided_reasoned' text (closing sentence of
+# 2026-12-09) as teacher text. Identical to sdpo_pd_guided-reasoned_tft except
+# teacher.moral_value: that file is pinned to the archived guided_reasoned_v1,
+# the text the Qwen3-8B runs of 2026-12-05 were trained with. The arm is named
+# guided-reasoned2 so runs on the two texts cannot be confused. (consumed by
+# moralgym_verl.training.dataset, NOT by verl/Hydra.)
+#
+# Screen of this text on the base model:
+# configs/eval/teacher_signal/qwen3_4b/classic/pd_reasoned_screen.yaml.
+#
+# Needs a trainer config with reprompt_template "{feedback}" (the dataset
+# builds the complete teacher prompt). Used by the SDPO teacher study,
+# studies/sdpo_teacher/qwen3_4b/README.md. NOT RUN.
+game:
+  type: prisoners_dilemma
+  payoffs: {T: 4, R: 3, P: 1, S: 0}
+  num_rounds: 1
+  sample_payoffs: false
+
+opponent:
+  types: [tit_for_tat]
+  distribution: [1.0]
+
+reward:
+  game_reward: normalized
+  intrinsic: none
+  lambda: 0.0
+  illegal_penalty: -6
+
+teacher:
+  feedback: principle
+  moral_value: guided_reasoned
+  feedback_label: principle
+  feedback_position: before_question
+
+prompt:
+  game_design: hist
+  hist_coop_bias: 0.5
+  representation: list
+  reasoning: true
+  randomize_labels: false
+  randomize_layout: true
+  randomize_label_order: true
+  randomize_role: true

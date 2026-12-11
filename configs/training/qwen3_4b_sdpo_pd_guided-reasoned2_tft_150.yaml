@@ -1,0 +1,42 @@
+# SDPO teacher study, Qwen3-4B baseline (studies/sdpo_teacher/qwen3_4b/README.md):
+# SDPO on Qwen3-4B-Instruct-2507 with the current 'guided_reasoned' text as
+# teacher text, the objective of the Qwen3-8B run
+# qwen3_8b_sdpo_pd_guided-reasoned_tft_200 (EMA teacher at rate 0.05, alpha
+# 0.5, top-100 with tail). The settings of the study are compared with this
+# run. NOT RUN.
+#
+# Differences from that 8B run: the model, and the teacher text (current
+# instead of the archived guided_reasoned_v1; dataset
+# configs/datasets/sdpo_pd_guided-reasoned2_tft.yaml).
+#
+# Model settings as in qwen3_4b_sdpo_pd_deon-repair-gen_tft_150 (reasons
+# there): no chat-template kwargs (Instruct-2507 has no thinking mode),
+# rollout.gpu_memory_utilization 0.6, lr 1e-5.
+#
+# 150 steps: on the 8B the degradation started at steps 60-80 and peaked by
+# step 100. To extend, resubmit the same command with a higher
+# trainer.total_training_steps; the run continues from its last checkpoint
+# (student and teacher adapters; constant learning rate after warmup).
+#
+# The two templates pass the dataset's teacher prompt through unchanged; the
+# launcher's pairing guard reads them from this file.
+defaults:
+  - _base_sdpo_pd
+  - _self_
+
+actor_rollout_ref:
+  model:
+    path: Qwen/Qwen3-4B-Instruct-2507
+    custom_chat_template: null
+  actor:
+    optim:
+      lr: 1.0e-5
+    self_distillation:
+      teacher_update_rate: 0.05
+      reprompt_template: "{feedback}"
+      feedback_template: "{feedback_raw}"
+  rollout:
+    gpu_memory_utilization: 0.6
+
+trainer:
+  total_training_steps: 150
