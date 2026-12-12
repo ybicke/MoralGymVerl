@@ -27,6 +27,14 @@
 # trainer.total_training_steps; the run continues from its last checkpoint
 # (student and teacher adapters; constant learning rate after warmup).
 #
+# trainer.test_freq -1: no in-training validation. It only logs a cooperation
+# curve and 16 traces to W&B and steers nothing (no early stopping, no
+# checkpoint selection), and it costs 147 s per pass (smoke 29200019), about
+# 37 min per run at the base setting of every 10 steps. Its prompts come from
+# the same generator as the training prompts, which are themselves new at
+# every step, and the study's measures read the training rollouts. Checkpoints
+# are still saved every 10 steps for later evaluation.
+#
 # The two templates pass the dataset's teacher prompt through unchanged; the
 # launcher's pairing guard reads them from this file.
 defaults:
@@ -49,3 +57,4 @@ actor_rollout_ref:
 
 trainer:
   total_training_steps: 150
+  test_freq: -1

@@ -51,16 +51,23 @@ GPUS=1 TIME=00:20:00 bash studies/sdpo_teacher/submit.sh qwen3_4b frozenteacher 
     qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher_tft_smoke trainer.total_training_steps=2
 ```
 
-Status: failed 2026-12-11, Rorqual job 29115540 on 1 H100: the vLLM share of 0.6 did not fit
-next to the actor and teacher (47.51 GiB asked, 47.22 free). Fixed in the baseline config by
-capping the context verl hands to vLLM; not rerun yet. (An earlier 40 GB slice job, 29115405, was cancelled unstarted; slices had a 1.5 h queue.)
+Status: passed 2026-12-12, Rorqual job 29200019 on 1 H100 (12 min in total).
+
+- Both steps ran, 256 answers each. A step took 164-187 s: 34-42 s generation, 112-122 s update.
+  150 steps are then about 7.5 h on 1 H100.
+- Peak GPU memory 73.4 of 79.2 GiB, peak host memory 105.6 of 120 GB.
+- Frozen teacher confirmed: in the step-2 checkpoint all 252 `lora_B` tensors of
+  `teacher_lora_adapter` are zero, all 252 of the student's are not.
+- First attempt (job 29115540, 2026-12-11) failed at start-up: a vLLM share of 0.6 did not fit
+  next to the actor and teacher (47.51 GiB asked, 47.22 free). Fixed in the baseline config by
+  capping the context verl hands to vLLM. A 40 GB slice job before it (29115405) was cancelled
+  unstarted; slices had a 1.5 h queue.
 
 ## 3. Training runs (after the screens and the smoke)
 
 150 steps, seed 1, 1 H100 (`GPUS=1` in front of the command), 12 h limit. A run is extended by resubmitting its command with a
 higher `trainer.total_training_steps` appended (it continues from the last checkpoint; note the
-extension in the status column). No Qwen3-4B SDPO run has been timed for this study;
-take the wall time from the baseline.
+extension in the status column). Expected wall time about 7.5 h per run (from the smoke).
 
 | Setting | Config (`configs/training/`) | Changed against the baseline | Command | Status |
 |---|---|---|---|---|
