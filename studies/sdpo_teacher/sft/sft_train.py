@@ -124,6 +124,28 @@ def _generation_eos_ids(tokenizer):
 
 class StudySFTTrainer(base.FSDPSFTTrainer):
 
+    def _build_dataloader(self, train_dataset, val_dataset):
+        """The stock loaders without pin_memory. In the training container the
+        StatefulDataLoader's pin-memory thread dies at the first batch
+        ("_pin_memory_loop() takes 4 positional arguments but 5 were given",
+        smoke 29215396): torchdata and torch disagree on its signature. Same
+        samplers otherwise (shuffled DistributedSampler, seed 0; drop_last)."""
+        from torch.utils.data import DistributedSampler
+        from torchdata.stateful_dataloader import StatefulDataLoader
+
+        self.train_dataset, self.val_dataset = train_dataset, val_dataset
+        rank, world = self.device_mesh.get_rank(), self.device_mesh.size()
+        self.train_sampler = DistributedSampler(train_dataset, shuffle=True, num_replicas=world,
+                                                rank=rank, drop_last=True)
+        self.train_dataloader = StatefulDataLoader(
+            dataset=train_dataset, batch_size=self.config.data.train_batch_size,
+            sampler=self.train_sampler, num_workers=8, pin_memory=False, drop_last=True)
+        self.val_sampler = DistributedSampler(val_dataset, shuffle=False, num_replicas=world,
+                                              rank=rank, drop_last=True)
+        self.val_dataloader = StatefulDataLoader(
+            dataset=val_dataset, batch_size=self.config.data.micro_batch_size_per_gpu,
+            sampler=self.val_sampler, num_workers=8, pin_memory=False, drop_last=True)
+
     def _build_model_optimizer(self):
         super()._build_model_optimizer()
         if self.config.model.strategy != "fsdp2":

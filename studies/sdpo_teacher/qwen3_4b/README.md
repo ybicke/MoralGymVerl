@@ -179,6 +179,7 @@ so about 3 h in total (SFT step time not yet measured).
 | Run | Job | Status |
 |---|---|---|
 | smoke | 29211253 | failed 2026-12-12 at SFT start-up (the stock trainer imports `qwen_vl_utils`, absent from the container; stubbed in `sft_train.py`). Answers fine: 512 + 256 in 36 s, 1 cut at 2048 tokens, median 397 tokens |
+| smoke | 29215396 | failed 2026-12-12 at the first batch (pin-memory thread of the data loader, torch/torchdata mismatch in the container), hung until cancelled after 11 min; loaders rebuilt without pin_memory |
 | `qwen3_4b_sft_pd_guided-reasoned2_tft_150_seed1` | – | not submitted |
 
 ## 6. Checkpoint evals
