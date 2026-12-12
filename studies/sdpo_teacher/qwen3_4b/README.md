@@ -63,28 +63,45 @@ Status: passed 2026-12-12, Rorqual job 29200019 on 1 H100 (12 min in total).
   capping the context verl hands to vLLM. A 40 GB slice job before it (29115405) was cancelled
   unstarted; slices had a 1.5 h queue.
 
-## 3. Training runs (after the screens and the smoke)
+## 3. Training runs
 
-150 steps, seed 1, 1 H100 (`GPUS=1` in front of the command), 12 h limit. A run is extended by resubmitting its command with a
-higher `trainer.total_training_steps` appended (it continues from the last checkpoint; note the
-extension in the status column). Expected wall time about 7.5 h per run (from the smoke).
+150 steps, seed 1, 1 H100 and a 10 h limit each (`GPUS=1 TIME=10:00:00` in front of the
+command). Expected wall time about 7.5 h per run (from the smoke). All four train on the same
+prompts in the same order. A run is extended by resubmitting its command with a higher
+`trainer.total_training_steps` appended (it continues from the last checkpoint; note the
+extension in the status column).
 
-| Setting | Config (`configs/training/`) | Changed against the baseline | Command | Status |
+The design, by the two settings that vary (`<setting>` as used by `submit.sh`):
+
+| Teacher | Symmetric JSD (`alpha` 0.5) | Forward KL (`alpha` 0.0) | Reverse KL (`alpha` 1.0) |
+|---|---|---|---|
+| EMA, rate 0.05 | `baseline` | – | – |
+| Frozen (rate 0.0) | `frozenteacher` | `frozenteacher-fwdkl` | `frozenteacher-revkl` |
+
+Two comparisons, each with one changed setting: `baseline` against `frozenteacher` (the
+teacher), and the three frozen runs against each other (the divergence).
+
+The runs (configs in `configs/training/`, named `qwen3_4b_sdpo_pd_guided-reasoned2[-<setting>]_tft_150.yaml`;
+submit with `bash studies/sdpo_teacher/submit.sh qwen3_4b <setting>`):
+
+| `<setting>` | Inherits | Changed key | Rorqual job | Status |
 |---|---|---|---|---|
-| baseline | `qwen3_4b_sdpo_pd_guided-reasoned2_tft_150.yaml` | – (EMA teacher, rate 0.05) | `bash studies/sdpo_teacher/submit.sh qwen3_4b baseline` | prepared |
-| frozen teacher | `qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher_tft_150.yaml` | `teacher_update_rate: 0.0` | `bash studies/sdpo_teacher/submit.sh qwen3_4b frozenteacher` | prepared |
+| `baseline` | `_base_sdpo_pd` | – (`teacher_update_rate: 0.05`, `alpha: 0.5`) | 29204433 | submitted 2026-12-12 |
+| `frozenteacher` | `baseline` | `teacher_update_rate: 0.0` | 29204434 | submitted 2026-12-12 |
+| `frozenteacher-fwdkl` | `frozenteacher` | `alpha: 0.0` | 29204731 | submitted 2026-12-12 |
+| `frozenteacher-revkl` | `frozenteacher` | `alpha: 1.0` | 29204757 | submitted 2026-12-12 |
 
-Next, decided after these two: forward KL (`alpha: 0.0`) and reverse KL (`alpha: 1.0`), on
-whichever teacher these runs favour (the frozen one is the cleaner test, its target does not
-move).
-
-`DRY_RUN=1` in front of a command resolves names and checks without submitting.
+`DRY_RUN=1` in front of a submit command resolves names and checks without submitting.
 
 The baseline has to show the degradation (false statements about the last round, shrinking
 answers), otherwise the settings have nothing to compare against. An earlier GRPO run moved
 this model about 4 times slower than the 8B (note in
 `configs/training/qwen3_4b_sdpo_pd_deon-repair-gen_tft_150.yaml`), so it may appear later than
 the 8B's steps 60-80.
+
+In-training validation is off for all four (`trainer.test_freq: -1` in the baseline config);
+checkpoints are saved every 10 steps. Planned on those checkpoints: the PGG single-round
+transfer eval at a few steps, as a check of transfer over training.
 
 ## 4. Results
 

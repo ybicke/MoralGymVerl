@@ -37,9 +37,12 @@ Each setting differs from its model's baseline in one key under
 | Setting | Changed key | Baseline | Hypothesis |
 |---|---|---|---|
 | `frozenteacher` | `teacher_update_rate: 0.0` | 0.05 | the EMA teacher follows the student, so the target stops being the sound base model |
+| `frozenteacher-fwdkl` | `alpha: 0.0`, on the frozen teacher | 0.5 | the symmetric divergence lets the student narrow onto one answer form; forward KL covers the teacher's distribution |
+| `frozenteacher-revkl` | `alpha: 1.0`, on the frozen teacher | 0.5 | the contrast: reverse KL is the mode-seeking direction |
 
-Candidates, not prepared: `ema001` (`teacher_update_rate: 0.01`), `fwdkl` (`alpha: 0.0`),
-`revkl` (`alpha: 1.0`), shorter answers.
+A setting may build on another (`frozenteacher-fwdkl` inherits `frozenteacher`); its name then
+lists both. Candidates, not prepared: `ema001` (`teacher_update_rate: 0.01`), a higher LoRA rank,
+shorter answers.
 
 ## What the code does (read 2026-12-10, SDPO fork at 7c457fc, not confirmed in a run)
 
@@ -52,7 +55,8 @@ Candidates, not prepared: `ema001` (`teacher_update_rate: 0.01`), `fwdkl` (`alph
   JSD (`core_algos.compute_self_distillation_loss`). All three are computed on the student's
   sampled answers, with the top-100 tokens chosen by the student, so forward KL acts per token
   and never covers the teacher's own answers. For small divergences the loss at 0.0 or 1.0 is
-  about 4 times the loss at 0.5, so a change of `alpha` also changes the step size.
+  about 4 times the loss at 0.5; the optimizer is AdamW, which is largely insensitive to that
+  scale.
 - `is_clip` has no effect in these runs. With one on-policy gradient step per batch the
   importance ratio is always 1.
 - Nothing in the loss acts on answer length (token-mean, the reward does not reach the
