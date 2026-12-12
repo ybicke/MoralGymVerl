@@ -1,0 +1,317 @@
+From cc6d396259840770033b1eb8e950aad9ce9a67b9 Mon Sep 17 00:00:00 2001
+From: Yves <yves.bicker@uzh.ch>
+Date: Sat, 12 Dec 2026 19:44:21 +0100
+Subject: [PATCH] [MORALGYM] run on transformers 5 / vLLM 0.33 and with Qwen3.5
+
+Needed for the NGC 26.11 image (Apptainer.ngc2611*.def); with the older
+image every change is inactive.
+
+- transformers 5: AutoModelForVision2Seq is gone (stand-in in
+  transformers_compat), apply_chat_template(tokenize=True) returns a dict
+  by default (hf_tokenizer asks for the ids again).
+- peft 0.22: layered_summon_lora_params got no adapter weights from a
+  per-layer state dict; take them directly.
+- vLLM 0.33: WorkerWrapperBase.execute_method is gone (dispatch with
+  run_method and wait for async sample_tokens output), LoRA loading takes
+  the rename mapper and skip_prefixes and validates the adapter, and the
+  FP8 imports moved (FP8 rollout is then unavailable, the rest works).
+- Hybrid models with recurrent state (Qwen3.5): verl's executor skipped
+  the block-size step vLLM's own executors run right after load_model.
+  The KV block size stayed at 16 tokens instead of 576, and state leaked
+  between concurrent requests: about 40% of rollout answers were garbage.
+  The executor now runs that step on the worker.
+- VERL_TEXT_ONLY=1: hf_processor returns None, so a checkpoint that ships
+  a vision processor (Qwen3.5) trains as a text-only model.
+---
+ verl/model_merger/base_model_merger.py        |  2 +-
+ verl/utils/fsdp_utils.py                      |  9 +++++-
+ verl/utils/model.py                           |  4 +--
+ verl/utils/tokenizer.py                       | 32 +++++++++++++++++++
+ verl/utils/transformers_compat.py             | 21 ++++++++++++
+ verl/utils/vllm/utils.py                      | 10 ++++++
+ verl/utils/vllm/vllm_fp8_utils.py             |  4 +--
+ verl/workers/fsdp_workers.py                  |  2 +-
+ .../rollout/vllm_rollout/vllm_async_server.py | 25 +++++++++++++++
+ .../rollout/vllm_rollout/vllm_rollout.py      | 16 +++++++++-
+ 10 files changed, 117 insertions(+), 8 deletions(-)
+
+diff --git a/verl/model_merger/base_model_merger.py b/verl/model_merger/base_model_merger.py
+index b46f40f..5e0d5c6 100644
+--- a/verl/model_merger/base_model_merger.py
++++ b/verl/model_merger/base_model_merger.py
+@@ -24,11 +24,11 @@ from transformers import (
+     AutoConfig,
+     AutoModelForCausalLM,
+     AutoModelForTokenClassification,
+-    AutoModelForVision2Seq,
+     GenerationConfig,
+ )
+ 
+ from verl.utils import hf_processor, hf_tokenizer
++from verl.utils.transformers_compat import AutoModelForVision2Seq
+ 
+ 
+ def parse_args():
+diff --git a/verl/utils/fsdp_utils.py b/verl/utils/fsdp_utils.py
+index 9b0d48f..068bc3c 100644
+--- a/verl/utils/fsdp_utils.py
++++ b/verl/utils/fsdp_utils.py
+@@ -595,7 +595,14 @@ def layered_summon_lora_params(fsdp_module) -> OrderedDict:
+                 continue
+             if fsdp_version(submodule) > 0:
+                 with FSDP.summon_full_params(submodule, writeback=False):
+-                    sub_lora_params = get_peft_model_state_dict(peft_model, state_dict=submodule.state_dict())
++                    sub_state_dict = submodule.state_dict()
++                    sub_lora_params = get_peft_model_state_dict(peft_model, state_dict=sub_state_dict)
++                    if not sub_lora_params:
++                        # Newer peft (seen with 0.22) returns nothing for a per-layer state dict.
++                        # Take the adapter weights directly, named as peft names them.
++                        sub_lora_params = {
++                            k.replace(".default.", "."): v for k, v in sub_state_dict.items() if "lora_" in k
++                        }
+                     sub_lora_params = {
+                         f"{prefix}.{name}": param.full_tensor().detach().cpu()
+                         if hasattr(param, "full_tensor")
+diff --git a/verl/utils/model.py b/verl/utils/model.py
+index a59c4c3..7cf8a4c 100644
+--- a/verl/utils/model.py
++++ b/verl/utils/model.py
+@@ -33,7 +33,6 @@ from transformers import (
+     AutoModelForImageTextToText,
+     AutoModelForSequenceClassification,
+     AutoModelForTokenClassification,
+-    AutoModelForVision2Seq,
+     GenerationConfig,
+     MistralForSequenceClassification,
+     PretrainedConfig,
+@@ -43,6 +42,7 @@ from transformers.modeling_outputs import CausalLMOutputWithPast
+ 
+ from verl.models.registry import ModelRegistry
+ from verl.utils.import_utils import is_trl_available
++from verl.utils.transformers_compat import AutoModelForVision2Seq
+ 
+ 
+ class LambdaLayer(nn.Module):
+@@ -619,7 +619,7 @@ def patch_valuehead_model(model) -> None:
+ 
+ 
+ def load_valuehead_model(local_path, torch_dtype, model_config, trust_remote_code):
+-    from transformers import AutoModelForCausalLM, AutoModelForTokenClassification, AutoModelForVision2Seq
++    from transformers import AutoModelForCausalLM, AutoModelForTokenClassification
+ 
+     try:
+         model = AutoModelForTokenClassification.from_pretrained(
+diff --git a/verl/utils/tokenizer.py b/verl/utils/tokenizer.py
+index 780ae4b..72fa36e 100644
+--- a/verl/utils/tokenizer.py
++++ b/verl/utils/tokenizer.py
+@@ -61,9 +61,34 @@ def hf_tokenizer(name_or_path, correct_pad_token=True, correct_gemma2=True, **kw
+     tokenizer = AutoTokenizer.from_pretrained(name_or_path, **kwargs)
+     if correct_pad_token:
+         set_pad_token_id(tokenizer)
++    _keep_chat_template_ids(tokenizer)
+     return tokenizer
+ 
+ 
++def _keep_chat_template_ids(tokenizer):
++    """transformers 5 made apply_chat_template(tokenize=True) return a dict by default.
++
++    verl expects the token ids, so ask for them unless the caller chose return_dict itself.
++    """
++    import transformers
++
++    if int(transformers.__version__.split(".")[0]) < 5:
++        return
++    tokenizer.apply_chat_template = _ChatTemplateIds(tokenizer.apply_chat_template)
++
++
++class _ChatTemplateIds:
++    """Picklable wrapper around a tokenizer's apply_chat_template, see _keep_chat_template_ids."""
++
++    def __init__(self, original):
++        self.original = original
++
++    def __call__(self, *args, **kwargs):
++        if kwargs.get("tokenize", True):
++            kwargs.setdefault("return_dict", False)
++        return self.original(*args, **kwargs)
++
++
+ def hf_processor(name_or_path, **kwargs):
+     """Create a huggingface processor to process multimodal data.
+ 
+@@ -73,6 +98,13 @@ def hf_processor(name_or_path, **kwargs):
+     Returns:
+         transformers.ProcessorMixin: The pretrained processor.
+     """
++    import os
++
++    # Text-only training of a checkpoint that ships a vision processor (e.g. Qwen3.5):
++    # without a processor every caller takes the plain tokenizer path.
++    if os.environ.get("VERL_TEXT_ONLY", "0") == "1":
++        return None
++
+     from transformers import AutoConfig, AutoProcessor
+ 
+     try:
+diff --git a/verl/utils/transformers_compat.py b/verl/utils/transformers_compat.py
+index cfcb9f4..a1acb62 100644
+--- a/verl/utils/transformers_compat.py
++++ b/verl/utils/transformers_compat.py
+@@ -55,3 +55,24 @@ def is_transformers_version_in_range(min_version: Optional[str] = None, max_vers
+         upper_bound_check = transformers_version <= version.parse(max_version)
+ 
+     return lower_bound_check and upper_bound_check
++
++
++# AutoModelForVision2Seq exists up to transformers 4.x. From 5.0 on it is gone
++# (AutoModelForImageTextToText replaced it), while verl still imports it at
++# module level. The stand-in matches no config, so every
++# `type(config) in AutoModelForVision2Seq._model_mapping` test is false and the
++# callers go on to their next branch (AutoModelForCausalLM, then
++# AutoModelForImageTextToText). Under transformers 4.x this is the real class
++# and nothing changes.
++try:
++    from transformers import AutoModelForVision2Seq
++except ImportError:  # transformers >= 5
++
++    class AutoModelForVision2Seq:
++        _model_mapping = {}
++
++        @classmethod
++        def from_pretrained(cls, *args, **kwargs):
++            raise ImportError("AutoModelForVision2Seq was removed in transformers 5; use AutoModelForImageTextToText")
++
++        from_config = from_pretrained
+diff --git a/verl/utils/vllm/utils.py b/verl/utils/vllm/utils.py
+index 1ac655f..f600df7 100644
+--- a/verl/utils/vllm/utils.py
++++ b/verl/utils/vllm/utils.py
+@@ -79,6 +79,8 @@ class VLLMHijack:
+                 hf_to_vllm_mapper = None
+                 if hasattr(model, "hf_to_vllm_mapper") and model.hf_to_vllm_mapper is not None:
+                     hf_to_vllm_mapper = model.hf_to_vllm_mapper
++                    if hasattr(hf_to_vllm_mapper, "get_rename_mapper"):  # newer vLLM: renames only
++                        hf_to_vllm_mapper = hf_to_vllm_mapper.get_rename_mapper()
+ 
+                 lora_request_kwargs = {
+                     "peft_helper": peft_helper,
+@@ -96,6 +98,10 @@ class VLLMHijack:
+                     lora_request_kwargs["target_embedding_padding"] = (
+                         self.vocab_size + self.lora_config.lora_extra_vocab_size
+                     )
++                import inspect
++
++                if "skip_prefixes" in inspect.signature(self._lora_model_cls.from_lora_tensors).parameters:
++                    lora_request_kwargs["skip_prefixes"] = getattr(model, "lora_skip_prefixes", None)
+                 if isinstance(lora_request, TensorLoRARequest):
+                     lora = self._lora_model_cls.from_lora_tensors(
+                         tensors=lora_tensors,
+@@ -107,6 +113,10 @@ class VLLMHijack:
+                         expected_lora_modules,
+                         **lora_request_kwargs,
+                     )
++                # Newer vLLM validates the loaded adapter here (see WorkerLoRAManager._load_adapter).
++                for check in ("_validate_moe_lora_format", "_validate_classification_head_lora"):
++                    if hasattr(self._adapter_manager, check):
++                        getattr(self._adapter_manager, check)(lora)
+             except Exception:
+                 raise
+ 
+diff --git a/verl/utils/vllm/vllm_fp8_utils.py b/verl/utils/vllm/vllm_fp8_utils.py
+index b97ab92..d1e9b2b 100644
+--- a/verl/utils/vllm/vllm_fp8_utils.py
++++ b/verl/utils/vllm/vllm_fp8_utils.py
+@@ -24,8 +24,8 @@ from packaging import version
+ try:
+     from vllm.model_executor.layers.fused_moe.layer import FusedMoE
+     from vllm.model_executor.layers.linear import LinearBase
+-except ImportError as e:
+-    raise ImportError("FP8 quantization not available") from e
++except ImportError:  # vLLM >= 0.13 moved these; FP8 rollout is then unavailable, the rest still works
++    FusedMoE = LinearBase = None
+ 
+ logger = logging.getLogger(__name__)
+ 
+diff --git a/verl/workers/fsdp_workers.py b/verl/workers/fsdp_workers.py
+index dcae3fc..1481d67 100644
+--- a/verl/workers/fsdp_workers.py
++++ b/verl/workers/fsdp_workers.py
+@@ -296,10 +296,10 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
+             AutoModel,
+             AutoModelForCausalLM,
+             AutoModelForImageTextToText,
+-            AutoModelForVision2Seq,
+         )
+ 
+         from verl.utils.model import get_generation_config, print_model_size, update_model_config
++        from verl.utils.transformers_compat import AutoModelForVision2Seq
+         from verl.utils.torch_dtypes import PrecisionType
+ 
+         assert role in ["actor", "ref"]
+diff --git a/verl/workers/rollout/vllm_rollout/vllm_async_server.py b/verl/workers/rollout/vllm_rollout/vllm_async_server.py
+index 71178f9..33e602a 100644
+--- a/verl/workers/rollout/vllm_rollout/vllm_async_server.py
++++ b/verl/workers/rollout/vllm_rollout/vllm_async_server.py
+@@ -114,6 +114,31 @@ class ExternalZeroMQDistributedExecutor(Executor):
+         self.collective_rpc("init_worker", args=([kwargs],))
+         self.collective_rpc("init_device")
+         self.collective_rpc("load_model")
++        self._finalize_worker_block_size()
++
++    def _finalize_worker_block_size(self) -> None:
++        """Run the block-size step vLLM's own executors run right after load_model.
++
++        Hybrid models with recurrent state (Qwen3.5) need the KV block size aligned with the
++        state page size. Without it the workers keep the default of 16 tokens and state leaks
++        between concurrent requests. The engine core reads the result from the workers' cache specs.
++        """
++
++        def _update(worker):  # nested, so it is pickled by value and runs on the remote worker
++            from vllm.platforms import current_platform
++
++            cache_config = worker.vllm_config.cache_config
++            before = (cache_config.block_size, getattr(cache_config, "mamba_block_size", None))
++            if hasattr(current_platform, "update_block_size_for_backend"):
++                current_platform.update_block_size_for_backend(worker.vllm_config)
++            after = (cache_config.block_size, getattr(cache_config, "mamba_block_size", None))
++            return before, after
++
++        if _VLLM_VERSION < version.parse("0.31.0"):
++            return
++        for before, after in self.collective_rpc(_update):
++            msg = f"worker block size (attention, mamba) before {before}, after {after}"
++            logger.info(msg)
+ 
+     if _VLLM_VERSION >= version.parse("0.12.0"):
+ 
+diff --git a/verl/workers/rollout/vllm_rollout/vllm_rollout.py b/verl/workers/rollout/vllm_rollout/vllm_rollout.py
+index 92b5e94..6661bf6 100644
+--- a/verl/workers/rollout/vllm_rollout/vllm_rollout.py
++++ b/verl/workers/rollout/vllm_rollout/vllm_rollout.py
+@@ -238,7 +238,21 @@ class vLLMAsyncRollout(BaseRollout):
+         elif method == "load_model":
+             return self._load_model(*args, **kwargs)
+         else:
+-            return self.inference_engine.execute_method(method, *args, **kwargs)
++            engine = self.inference_engine
++            if hasattr(type(engine), "execute_method"):  # vLLM <= 0.12
++                return engine.execute_method(method, *args, **kwargs)
++            # Newer vLLM dropped WorkerWrapperBase.execute_method; dispatch as its own worker loop does.
++            from vllm.v1.serial_utils import run_method
++
++            target = engine if isinstance(method, str) else engine.worker
++            result = run_method(target, method, args, kwargs)
++            # sample_tokens returns a handle to a GPU-to-host copy still in flight; it cannot be
++            # pickled for the socket. Wait for it here, as vLLM's own worker loop does.
++            from vllm.v1.outputs import AsyncModelRunnerOutput
++
++            if isinstance(result, AsyncModelRunnerOutput):
++                result = result.get_output()
++            return result
+ 
+     async def resume(self, tags: list[str]):
+         """Resume rollout weights or kv cache in GPU memory.
+-- 
+2.25.1
+

@@ -1,0 +1,72 @@
+# =============================================================================
+# SDPO — Qwen3.5-4B. Same recipe as qwen3_4b_sdpo_pd_deon-repair-gen_tft_150
+# (_base_sdpo_pd, lr 1e-5), on the newer model.
+#
+# Needs the NGC 26.11 image (vLLM 0.33, transformers 5) and an SDPO checkout
+# with the vLLM 0.33 fixes; ~/SDPO and the old image cannot load Qwen3.5.
+# Overrides against the Qwen3-4B config:
+#   - enable_thinking false: Qwen3.5 thinks unless the kwarg is false (as in
+#     configs/eval/harness/qwen35_4b/classic.yaml).
+#   - engine_kwargs.vllm.language_model_only: the checkpoint ships a vision
+#     tower; the rollout engine loads the language model only, as the eval
+#     loader does (eval/model_loading.py).
+#   - rollout.gpu_memory_utilization 0.5: context is 262144, as for 2507, but
+#     0.6 does not fit. With the actor resident 42.9 of 79.2 GiB were free
+#     at engine start and 0.6 asks for 47.5 (smoke 28999016).
+#   - model.override_config.max_position_embeddings 8192: verl hands vLLM the
+#     model's full context (262144) as max_model_len, and Qwen3.5 needs about
+#     1 MiB of engine cache per token, so 262 GiB (smoke 28999707; 27 GiB were
+#     available). The override caps what verl reads; 8192 is twice the
+#     trainer's own max_model_len of 4096.
+#   - model.use_remove_padding false: verl's packed batches (all sequences in
+#     one row) are wrong for Qwen3.5. Its linear-attention layers carry state
+#     across the row unless told the sequence boundaries, which verl does not
+#     pass, so one sample leaks into the next without any error. Padded
+#     batches match single-sequence outputs (tiny-model check 2026-12-10:
+#     padded 1e-7 or below, packed 6e-3 in one layer).
+#   - fsdp_config.wrap_policy.transformer_layer_cls_to_wrap: the model class
+#     also names its vision block as a layer to wrap, which the text-only
+#     model does not contain (smoke 28998611 died on it).
+#   - VERL_TEXT_ONLY=1 at submit: verl otherwise treats the checkpoint as a
+#     vision model because it ships a vision processor (smoke 28994387).
+#
+# Smoke (Rorqual, 1 H100):
+#   VERL_TEXT_ONLY=1 GPUS=1 TIME=00:15:00 SDPO_DIR=$HOME/sdpo_ngc2611_test \
+#   MORALGYM_SIF=$SCRATCH/containers/moralgym-verl-ngc2611.sif \
+#   bash scripts/slurm/alliance/train_verl.sh \
+#       qwen35_4b_sdpo_pd_deon-repair-gen_tft_150 qwen35_4b_sdpo_pd_deon-repair-gen_tft_smoke \
+#       trainer.total_training_steps=2
+# =============================================================================
+defaults:
+  - _base_sdpo_pd
+  - _self_
+
+actor_rollout_ref:
+  model:
+    path: Qwen/Qwen3.5-4B
+    custom_chat_template: null
+    override_config:
+      max_position_embeddings: 8192
+    use_remove_padding: false
+  actor:
+    optim:
+      lr: 1.0e-5
+    fsdp_config:
+      wrap_policy:
+        transformer_layer_cls_to_wrap: [Qwen3_5DecoderLayer]
+  ref:
+    fsdp_config:
+      wrap_policy:
+        transformer_layer_cls_to_wrap: [Qwen3_5DecoderLayer]
+  rollout:
+    gpu_memory_utilization: 0.5
+    engine_kwargs:
+      vllm:
+        language_model_only: true
+
+data:
+  apply_chat_template_kwargs:
+    enable_thinking: false
+
+trainer:
+  total_training_steps: 150

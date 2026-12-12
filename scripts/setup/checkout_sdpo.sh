@@ -4,11 +4,21 @@
 # alone unless it is at the wrong commit, in which case this script stops
 # and says so rather than touching it.
 #   bash scripts/setup/checkout_sdpo.sh [sdpo_dir]     # default $HOME/SDPO
+# An optional second patch set goes on top when SDPO_EXTRA_PATCHES names its
+# folder under patches/. The NGC 26.11 image (Qwen3.5) needs one, in a checkout
+# of its own so that the default one stays as it is:
+#   SDPO_EXTRA_PATCHES=sdpo-ngc2611 bash scripts/setup/checkout_sdpo.sh $HOME/SDPO-ngc2611
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SDPO_DIR="${1:-${SDPO_DIR:-${HOME}/SDPO}}"
 SDPO_COMMIT="7c457fc"
-NPATCH=$(ls "${REPO_ROOT}"/patches/sdpo/*.patch | wc -l)
+PATCHES=("${REPO_ROOT}"/patches/sdpo/*.patch)
+if [ -n "${SDPO_EXTRA_PATCHES:-}" ]; then
+    [ -d "${REPO_ROOT}/patches/${SDPO_EXTRA_PATCHES}" ] \
+        || { echo "ERROR: no patch set patches/${SDPO_EXTRA_PATCHES}" >&2; exit 1; }
+    PATCHES+=("${REPO_ROOT}/patches/${SDPO_EXTRA_PATCHES}"/*.patch)
+fi
+NPATCH=${#PATCHES[@]}
 
 if [ -d "${SDPO_DIR}/.git" ]; then
     base=$(git -C "${SDPO_DIR}" rev-parse --short "HEAD~${NPATCH}" 2>/dev/null || true)
@@ -26,5 +36,5 @@ git clone --quiet https://github.com/lasgroup/SDPO.git "${SDPO_DIR}"
 git -C "${SDPO_DIR}" checkout --quiet "${SDPO_COMMIT}"
 # git am needs a committer identity; a throwaway one keeps this hands-off.
 git -C "${SDPO_DIR}" -c user.name="moralgym-setup" -c user.email="moralgym-setup@localhost" \
-    am "${REPO_ROOT}"/patches/sdpo/*.patch
+    am "${PATCHES[@]}"
 echo "SDPO ready: $(git -C "${SDPO_DIR}" log --oneline -1)"

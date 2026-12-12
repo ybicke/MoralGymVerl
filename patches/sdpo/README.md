@@ -18,3 +18,16 @@ git checkout 7c457fc && git am /path/to/patches/sdpo/*.patch
 | 0006 | optional: with 0005, the teacher scores the answer without the thinking (off by default) |
 
 Each patch file explains its change in its message.
+
+## Optional set for the NGC 26.11 image
+
+`patches/sdpo-ngc2611/` holds one more patch, for the newer image (`Apptainer.ngc2611*.def`:
+transformers 5, vLLM 0.33) and Qwen3.5. It goes on top of the six above, into a checkout of its
+own, so the default checkout and the older image stay as they are:
+
+```bash
+SDPO_EXTRA_PATCHES=sdpo-ngc2611 bash scripts/setup/checkout_sdpo.sh $HOME/SDPO-ngc2611
+```
+
+Training Qwen3.5 then needs `SDPO_DIR` set to that checkout, `MORALGYM_SIF` set to the new image
+and `VERL_TEXT_ONLY=1` exported at submit time. The patch message lists each change.
