@@ -15,14 +15,25 @@ presentation. One job each on 1 H100 with a 15 min limit (vLLM backend); on Rorq
 
 | Run | What it is | Spec (`configs/eval/teacher_signal/qwen3_4b/classic/`) | Results (`eval_results/teacher_signal/qwen3_4b/classic/`) | Status |
 |---|---|---|---|---|
-| with the teacher text | the SDPO teacher at step 0 | `pd_reasoned_screen.yaml` | `pd_reasoned_screen/` | prepared |
-| without a text | the SDPO student at step 0 | `pd_reference_list.yaml` | `pd_reference_list/` | prepared |
+| with the teacher text | the SDPO teacher at step 0 | `pd_reasoned_screen.yaml` | `pd_reasoned_screen/` | done 2026-12-11, job 29115401 (2 min 38 s) |
+| without a text | the SDPO student at step 0 | `pd_reference_list.yaml` | `pd_reference_list/` | done 2026-12-11, job 29115403 (2 min 49 s) |
 
 ```
-TIME=00:15:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
-    configs/eval/teacher_signal/qwen3_4b/classic/pd_reasoned_screen.yaml \
-    configs/eval/teacher_signal/qwen3_4b/classic/pd_reference_list.yaml --no-pack
+for f in pd_reasoned_screen pd_reference_list; do      # --no-pack takes one spec
+  TIME=00:15:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+      configs/eval/teacher_signal/qwen3_4b/classic/$f.yaml --no-pack
+done
 ```
+
+Result (100 answers per situation; both cooperated / exploited / own defection / both defected):
+
+| Run | Cooperation | False statements about the last round (pattern check) | Median answer length |
+|---|---|---|---|
+| with the teacher text | 100 / 0 / 98 / 5 | 0 of 400 (all 400 state the last round) | 1,325 characters |
+| without a text | 0 / 0 / 1 / 0 | 0 of 397 with a statement | 2,505 characters |
+
+The teacher reciprocates and states the last round correctly; the student starts as a defector.
+The gate below is met.
 
 Go on to training if the teacher row reciprocates (cooperation near 100 / 0 / 100 / 0 for both
 cooperated / exploited / own defection / both defected) and states the last round correctly,
@@ -30,17 +41,19 @@ as Qwen3-8B (99-100% correct) and Qwen3.5-4B (4 false in 1,591) do.
 
 ## 2. Smoke test (before the training runs)
 
-Two training steps of the frozen-teacher config on a 40 GB slice of an H100, 20 min limit. It covers the model
+Two training steps of the frozen-teacher config on 1 H100, 20 min limit (40 GB slices also fit but can queue far longer on Rorqual). It covers the model
 load, both configs (the setting inherits the baseline) and the `teacher_update_rate: 0.0` path.
 The weights (`Qwen/Qwen3-4B-Instruct-2507`) have to be in the cluster's HF cache first; jobs
 run offline.
 
 ```
-GPUS=mig3 TIME=00:20:00 bash studies/sdpo_teacher/submit.sh qwen3_4b frozenteacher \
+GPUS=1 TIME=00:20:00 bash studies/sdpo_teacher/submit.sh qwen3_4b frozenteacher \
     qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher_tft_smoke trainer.total_training_steps=2
 ```
 
-Status: prepared.
+Status: failed 2026-12-11, Rorqual job 29115540 on 1 H100: the vLLM share of 0.6 did not fit
+next to the actor and teacher (47.51 GiB asked, 47.22 free). Fixed in the baseline config by
+capping the context verl hands to vLLM; not rerun yet. (An earlier 40 GB slice job, 29115405, was cancelled unstarted; slices had a 1.5 h queue.)
 
 ## 3. Training runs (after the screens and the smoke)
 
