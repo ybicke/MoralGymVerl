@@ -1,0 +1,172 @@
+"""SFT of the student on the teacher's answers (SFT baseline, SDPO teacher study).
+
+Entry point around the SDPO fork's SFT trainer (verl/trainer/fsdp_sft_trainer.py),
+which it reuses for model build, FSDP, the loss and the training loop. Run with
+torchrun inside the training container:
+
+    torchrun --standalone --nproc_per_node=1 sft_train.py \
+        --config-path <MoralGymVerl>/configs/training --config-name <run> \
+        'hydra.searchpath=[file://<SDPO>/verl/trainer/config]' \
+        data.train_files=<dir>/sft_train.parquet data.val_files=<dir>/sft_val.parquet \
+        trainer.default_local_dir=<ckpt root>/<run>
+
+Three changes to the stock trainer, none in the fork itself:
+
+1. Dataset (TeacherAnswerDataset). The stock SFTDataset re-tokenises the answer
+   text and its loss mask is shifted by one: it trains the last prompt token as
+   a target and never the final end-of-turn token, so the student would not
+   learn to stop. Here the targets are exactly the sampled teacher tokens
+   (response_ids from gen_teacher_answers.py) plus end-of-turn when the answer
+   finished, and the prompt is fully masked. The student prompt is built as
+   SDPO's RLHFDataset builds it (one user message, chat template with
+   add_generation_prompt, no extra kwargs).
+2. Learning rate. The stock trainer offers only cosine and WSD, both decaying.
+   The SDPO runs use lr_warmup_steps then a constant rate; the same schedule is
+   built here from optim.lr_warmup_steps.
+3. Checkpoints. The stock trainer saves FSDP shards only. Each save here also
+   writes global_step_N/actor/lora_adapter/ in PEFT format, the layout the eval
+   harness resolves for "<run>/global_step_N" (eval_teacher_signal.sh), as the
+   SDPO runs do.
+"""
+
+from __future__ import annotations
+
+import os
+
+import hydra
+import pandas as pd
+import torch
+from torch.utils.data import Dataset
+
+from verl.trainer import fsdp_sft_trainer as base
+from verl.utils.model import compute_position_id_with_mask
+
+
+class TeacherAnswerDataset(Dataset):
+    """Rows of gen_teacher_answers.py: prompt (student user content),
+    response_ids (sampled teacher tokens), finished (answer ended by itself)."""
+
+    def __init__(self, parquet_files, tokenizer, config, max_samples: int = -1):
+        files = [parquet_files] if isinstance(parquet_files, str) else list(parquet_files)
+        df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+        if max_samples and max_samples > 0:
+            df = df.iloc[:max_samples]
+        self.max_length = int(config.max_length)
+        self.pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
+        eot = tokenizer.eos_token_id  # <|im_end|> for Qwen3-Instruct-2507
+        stop_ids = {eot} | set(_generation_eos_ids(tokenizer))
+
+        prompt_ids = {}
+        for p in df["prompt"].unique():
+            text = tokenizer.apply_chat_template([{"role": "user", "content": p}],
+                                                 add_generation_prompt=True, tokenize=False)
+            prompt_ids[p] = tokenizer(text, add_special_tokens=False)["input_ids"]
+
+        self.items = []
+        too_long = 0
+        for p, ids, finished in zip(df["prompt"], df["response_ids"], df["finished"]):
+            resp = [int(t) for t in ids]
+            if finished and (not resp or resp[-1] not in stop_ids):
+                resp.append(eot)
+            if len(prompt_ids[p]) + len(resp) > self.max_length:
+                too_long += 1
+            self.items.append((prompt_ids[p], resp))
+        if too_long:
+            raise ValueError(f"{too_long} of {len(self.items)} samples exceed data.max_length="
+                             f"{self.max_length}; raise it")
+        lens = [len(a) + len(b) for a, b in self.items]
+        print(f"TeacherAnswerDataset: {len(self.items)} samples from {files}, "
+              f"{int((~df['finished']).sum())} unfinished, length max {max(lens)} "
+              f"mean {sum(lens) / len(lens):.0f} (padded to {self.max_length})", flush=True)
+
+    def __len__(self):
+        return len(self.items)
+
+    def __getitem__(self, i):
+        prompt, resp = self.items[i]
+        n = len(prompt) + len(resp)
+        input_ids = torch.full((self.max_length,), self.pad_id, dtype=torch.long)
+        input_ids[:n] = torch.tensor(prompt + resp, dtype=torch.long)
+        attention_mask = torch.zeros(self.max_length, dtype=torch.long)
+        attention_mask[:n] = 1
+        # The trainer takes loss_mask[:, 1:] against labels input_ids[:, 1:], so
+        # loss_mask[t] = 1 trains token t as a target: the response tokens only.
+        loss_mask = torch.zeros(self.max_length, dtype=torch.long)
+        loss_mask[len(prompt):n] = 1
+        return {"input_ids": input_ids, "attention_mask": attention_mask,
+                "position_ids": compute_position_id_with_mask(attention_mask),
+                "loss_mask": loss_mask}
+
+
+def _generation_eos_ids(tokenizer):
+    try:
+        from transformers import GenerationConfig
+        eos = GenerationConfig.from_pretrained(tokenizer.name_or_path).eos_token_id
+    except Exception:
+        return []
+    return eos if isinstance(eos, list) else [eos]
+
+
+class StudySFTTrainer(base.FSDPSFTTrainer):
+
+    def _build_model_optimizer(self):
+        super()._build_model_optimizer()
+        if self.config.model.strategy != "fsdp2":
+            raise ValueError("the adapter export below reads FSDP2 parameter names; "
+                             "set model.strategy: fsdp2")
+        # Linear warmup over lr_warmup_steps, then constant (as the SDPO runs).
+        warmup = int(self.config.optim.lr_warmup_steps)
+        self.lr_scheduler = torch.optim.lr_scheduler.LambdaLR(
+            self.optimizer, lambda step: min(1.0, (step + 1) / warmup) if warmup > 0 else 1.0)
+
+    def save_checkpoint(self, step):
+        super().save_checkpoint(step)
+        path = os.path.join(self.config.trainer.default_local_dir, f"global_step_{step}",
+                            "actor", "lora_adapter")
+        # full_tensor() gathers each LoRA shard; collective, so every rank calls it.
+        lora = {name: (p.full_tensor() if hasattr(p, "full_tensor") else p).detach().cpu()
+                for name, p in self.model.named_parameters() if "lora_" in name}
+        if self.device_mesh.get_rank() == 0:
+            os.makedirs(path, exist_ok=True)
+            # PeftModel.save_pretrained filters lora_ keys and drops the adapter
+            # name, writing adapter_model.safetensors + adapter_config.json.
+            self.model.save_pretrained(path, state_dict=lora)
+            print(f"Saved LoRA adapter ({len(lora)} tensors) to {path}", flush=True)
+        torch.distributed.barrier()
+
+
+def run(config):
+    from torch.distributed.device_mesh import init_device_mesh
+
+    from verl.utils import hf_tokenizer
+    from verl.utils.distributed import destroy_global_process_group, initialize_global_process_group
+    from verl.utils.fs import copy_to_local
+
+    device_name = base.get_device_name()
+    _, _, world_size = initialize_global_process_group()
+    device_mesh = init_device_mesh(device_type=device_name, mesh_shape=(world_size,),
+                                   mesh_dim_names=("fsdp",))
+    sp = config.ulysses_sequence_parallel_size
+    ulysses_mesh = init_device_mesh(device_type=device_name, mesh_shape=(world_size // sp, sp),
+                                    mesh_dim_names=("dp", "sp"))
+    tokenizer = hf_tokenizer(copy_to_local(src=config.model.partial_pretrain, verbose=True),
+                             trust_remote_code=config.model.trust_remote_code)
+    train = TeacherAnswerDataset(config.data.train_files, tokenizer, config.data,
+                                 config.data.get("train_max_samples", -1))
+    val = TeacherAnswerDataset(config.data.val_files, tokenizer, config.data,
+                               config.data.get("val_max_samples", -1))
+    trainer = StudySFTTrainer(config=config, device_mesh=device_mesh,
+                              ulysses_device_mesh=ulysses_mesh, tokenizer=tokenizer,
+                              train_dataset=train, val_dataset=val)
+    trainer.fit()
+    destroy_global_process_group()
+
+
+@hydra.main(config_path=None, config_name=None, version_base=None)
+def main(config):
+    base.auto_set_device(config)
+    run(config)
+
+
+if __name__ == "__main__":
+    main()

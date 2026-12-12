@@ -1,0 +1,29 @@
+# Checkpoint eval of qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher-revkl_tft_150_seed1 (SDPO teacher study, studies/sdpo_teacher/qwen3_4b/README.md
+# section 6): single-round PD in the list format, no text in the prompt, 100
+# answers per situation at temperature 0.7. The same spec for the SFT baseline
+# and the four SDPO runs, so the five are compared like for like. Reference
+# rows (step 0): teacher_signal/qwen3_4b/classic/pd_reference_list (without a
+# text) and pd_reasoned_screen (with the text). NOT RUN.
+#
+#   TIME=00:15:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/post_training/qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher-revkl_tft_150_seed1/classic/ckpt_ladder.yaml --no-pack
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [none]
+  protocol: [single_round]
+  checkpoint:
+    - qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher-revkl_tft_150_seed1/global_step_30
+    - qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher-revkl_tft_150_seed1/global_step_60
+    - qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher-revkl_tft_150_seed1/global_step_90
+    - qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher-revkl_tft_150_seed1/global_step_120
+    - qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher-revkl_tft_150_seed1/global_step_150
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7"]

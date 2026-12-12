@@ -20,6 +20,8 @@ status, results) and a `study.env` that the wrappers read.
 | Screens of the base model | `configs/eval/teacher_signal/<model>/classic/` | the repository's sweep contract (path = identity) |
 | Submit a training run | `studies/sdpo_teacher/submit.sh <model> <setting>` | wrapper around the main launcher, pins the baseline's dataset |
 | Per-run results | `eval_results/post_training/<run>/`, `eval_results/teacher_signal/<model>/` | the repository's naming contract |
+| SFT baseline | `studies/sdpo_teacher/sft/` (code, submit), config `configs/training/<model>_sft_pd_<arm>_tft_<steps>.yaml` | teacher answers + SFT, one job; see the model's overview |
+| Checkpoint evals | `configs/eval/post_training/<run>/classic/ckpt_ladder.yaml` | the same spec for every run of a model |
 | Comparison | `studies/sdpo_teacher/analyze.sh <model>` → `eval_results/post_training/comparison/sdpo_teacher/<model>/` | baseline and settings side by side |
 
 Configs and results cannot move into this folder: the launchers resolve them by name from the

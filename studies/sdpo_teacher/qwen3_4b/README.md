@@ -109,3 +109,74 @@ transfer eval at a few steps, as a check of transfer over training.
   out from the cluster).
 - Side by side: `bash studies/sdpo_teacher/analyze.sh qwen3_4b` writes
   `eval_results/post_training/comparison/sdpo_teacher/qwen3_4b/{trajectory,claims}.md`.
+
+## 5. SFT baseline
+
+SDPO trains on answers the student sampled and matches the teacher's token distributions on
+them. SFT trains on answers the teacher wrote: the base model with the teacher text answers
+each prompt, and the student learns those answers by supervised learning (cross-entropy on the
+answer tokens), with the plain prompt as input. Averaged over teacher samples this is the
+forward KL from teacher to student over whole answers, the case the per-token forward-KL run
+(`frozenteacher-fwdkl`) never covers. If SFT students also misstate the last round, the cause
+is distilling these answers into a prompt without the text; if not, it is in the on-policy loop.
+Known weakness: the student never continues its own text in training, so early slips can
+compound at test time.
+
+Decided 2026-12-12: unfiltered teacher answers, matched budget in one pass, the fork's SFT
+trainer, run name `qwen3_4b_sft_pd_guided-reasoned2_tft_150_seed1`.
+
+| Part | Setting |
+|---|---|
+| Teacher answers | base model, teacher prompt, temperature 1.0, top_p 1.0, max 2048 new tokens |
+| Prompts | the 2,400 SDPO trains on (150 steps x 16, its order at seed 1), 16 answers each = 38,400, no filtering |
+| Student input | the plain prompt of the same sample |
+| Training | 150 steps x 256 answers, one pass; LoRA 32/64 all-linear, lr 1e-5, 10 warmup steps then constant; checkpoints every 10 steps |
+| Validation | loss on 256 teacher answers to 64 val prompts, once after the last step |
+
+Code (`studies/sdpo_teacher/sft/`; config `configs/training/qwen3_4b_sft_pd_guided-reasoned2_tft_150.yaml`):
+
+- `gen_teacher_answers.py`: the answers, with vLLM. Writes the sampled token ids, a `finished`
+  flag, the parsed move and `summary.json` (cooperation per situation, cut answers, lengths).
+- `sft_train.py`: the fork's SFT trainer with three study changes (exact loss mask including
+  the end-of-turn token, warmup + constant lr, `global_step_N/actor/lora_adapter/` for the eval).
+- `submit.sh` / `sft_job.sh`: one job on 1 H100, answers then SFT; the answers are reused on a
+  resubmit. SFT runs do not resume (no model shards are saved).
+
+Smoke (2 steps, 512 answers), then the full run:
+
+```
+GEN_STEPS=2 TIME=00:45:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b \
+    qwen3_4b_sft_pd_guided-reasoned2_tft_smoke trainer.total_training_steps=2
+TIME=08:00:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b
+```
+
+Checks on the smoke: start-up in the container with LoRA, memory at micro-batch 4 x 3072
+tokens in fp32, the loss on answer tokens only (tested locally with the Qwen tokenizer), the
+adapter in `global_step_2/actor/lora_adapter/`, and that adapter through one eval cell
+(`CHECKPOINT=/abs/path/to/lora_adapter`). Also compare the first 16 prompts of
+`sft_train.parquet` with step 1 of an SDPO run's `rollouts/` (same prompts expected).
+
+Estimates (not measured): answers about 1.5 h, SFT about 1 min per step padded to 3,072 tokens,
+so 4-5 h in total.
+
+| Run | Job | Status |
+|---|---|---|
+| smoke | – | not submitted |
+| `qwen3_4b_sft_pd_guided-reasoned2_tft_150_seed1` | – | not submitted |
+
+## 6. Checkpoint evals
+
+The same spec for all five runs: single-round PD, list format, no text, 100 answers per
+situation at temperature 0.7, checkpoints 30, 60, 90, 120 and 150. 5 cells per run, 15 min each,
+`--no-pack`. Step 0 is the screen without a text (section 1).
+
+```
+for run in qwen3_4b_sft_pd_guided-reasoned2_tft_150_seed1 \
+           qwen3_4b_sdpo_pd_guided-reasoned2{,-frozenteacher,-frozenteacher-fwdkl,-frozenteacher-revkl}_tft_150_seed1; do
+  TIME=00:15:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+      configs/eval/post_training/$run/classic/ckpt_ladder.yaml --no-pack
+done
+```
+
+Then `python -m moralgym_verl.trace_checks patterns <cell>` on each cell. Status: specs written,
+to be submitted with the SFT evals.
