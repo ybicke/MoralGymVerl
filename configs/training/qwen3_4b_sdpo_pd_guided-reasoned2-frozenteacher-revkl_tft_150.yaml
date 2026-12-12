@@ -1,0 +1,29 @@
+# SDPO teacher study, Qwen3-4B, frozen teacher with reverse KL
+# (studies/sdpo_teacher/qwen3_4b/README.md): the frozen-teacher run
+# qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher_tft_150 with alpha 1.0
+# instead of 0.5. One changed setting against that run, to test the direction
+# of the divergence on a target that does not move. NOT RUN.
+#
+# alpha 1.0 is reverse KL, KL(student ‖ teacher): it penalises the student for weight on tokens the teacher finds unlikely.
+# alpha 0.5, the setting of all earlier runs, is the symmetric JSD
+# (core_algos.compute_self_distillation_loss). The divergence is computed per
+# token on answers the student sampled, over the student's top-100 tokens plus
+# a tail bucket, so it never sees answers the teacher would write itself.
+# The optimizer is AdamW, so the larger loss scale against alpha 0.5 does not
+# call for a different learning rate.
+#
+# Submit through the study wrapper, which pins the baseline's dataset:
+#   bash studies/sdpo_teacher/submit.sh qwen3_4b frozenteacher-revkl
+#
+# The two templates are repeated here because the launcher's pairing guard
+# reads them from this file only, not from inherited configs.
+defaults:
+  - qwen3_4b_sdpo_pd_guided-reasoned2-frozenteacher_tft_150
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      alpha: 1.0
+      reprompt_template: "{feedback}"
+      feedback_template: "{feedback_raw}"
