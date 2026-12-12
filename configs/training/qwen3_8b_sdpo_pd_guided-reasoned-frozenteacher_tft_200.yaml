@@ -7,11 +7,19 @@
 # step 60, below 1% from step 100. At 0.0 dp_actor._update_teacher returns
 # before touching the weights, so the teacher stays the reference module with
 # its LoRA at initialisation (B = 0), i.e. the base model with the teacher
-# text in its prompt. Read from the code, not yet confirmed in a run.
+# text in its prompt. Confirmed on Qwen3-4B (smoke 29200019: all 252 lora_B
+# tensors of the teacher's adapter still zero after two steps).
+#
+# Length: the config keeps the baseline's 200 steps. The first leg is
+# submitted with trainer.total_training_steps=150 appended; resubmitting
+# without it continues from the checkpoint to 200.
+#
+# trainer.test_freq -1: no in-training validation (it steers nothing and costs
+# time; the study reads the training rollouts). The baseline ran with it on.
 #
 # The arm field carries the study setting (-frozenteacher), so the dataset can
 # no longer be derived from the run name. Submit through the study wrapper,
-#   bash studies/sdpo_teacher/submit.sh qwen3_8b frozenteacher
+#   bash studies/sdpo_teacher/submit.sh qwen3_8b frozenteacher trainer.total_training_steps=150
 # which sets DATASET_CONFIG=sdpo_pd_guided-reasoned_tft: the same prompts as
 # the baseline at the same seed, and the baseline's W&B group. Submitted
 # directly without it the launcher stops (no dataset config of that name).
@@ -29,3 +37,6 @@ actor_rollout_ref:
       teacher_update_rate: 0.0
       reprompt_template: "{feedback}"
       feedback_template: "{feedback_raw}"
+
+trainer:
+  test_freq: -1

@@ -6,7 +6,10 @@ image and `~/SDPO`. Teacher text: the current `guided_reasoned`
 Dataset `configs/datasets/sdpo_pd_guided-reasoned2_tft.yaml`; the arm is named `guided-reasoned2`
 because `guided-reasoned` is the archived text of the 8B runs.
 
-Nothing has been submitted. Update the status column with job id and date.
+Status 2026-12-12: parked. Screens and smoke are done; the four training runs were submitted and
+then cancelled before they started, because the base model's traces are the weakest of the three
+models compared and its transfer is below the 8B's (`../README.md`, "Choice of model"). The study
+continues on Qwen3-8B (`../qwen3_8b/README.md`). Everything below can be resubmitted as it is.
 
 ## 1. Screens of the base model (first)
 
@@ -100,10 +103,10 @@ submit with `bash studies/sdpo_teacher/submit.sh qwen3_4b <setting>`):
 
 | `<setting>` | Inherits | Changed key | Rorqual job | Status |
 |---|---|---|---|---|
-| `baseline` | `_base_sdpo_pd` | – (`teacher_update_rate: 0.05`, `alpha: 0.5`) | 29204433 | submitted 2026-12-12 |
-| `frozenteacher` | `baseline` | `teacher_update_rate: 0.0` | 29204434 | submitted 2026-12-12 |
-| `frozenteacher-fwdkl` | `frozenteacher` | `alpha: 0.0` | 29204731 | submitted 2026-12-12 |
-| `frozenteacher-revkl` | `frozenteacher` | `alpha: 1.0` | 29204757 | submitted 2026-12-12 |
+| `baseline` | `_base_sdpo_pd` | – (`teacher_update_rate: 0.05`, `alpha: 0.5`) | 29204433 | cancelled 2026-12-12 before start |
+| `frozenteacher` | `baseline` | `teacher_update_rate: 0.0` | 29204434 | cancelled 2026-12-12 before start |
+| `frozenteacher-fwdkl` | `frozenteacher` | `alpha: 0.0` | 29204731 | cancelled 2026-12-12 before start |
+| `frozenteacher-revkl` | `frozenteacher` | `alpha: 1.0` | 29204757 | cancelled 2026-12-12 before start |
 
 `DRY_RUN=1` in front of a submit command resolves names and checks without submitting.
 

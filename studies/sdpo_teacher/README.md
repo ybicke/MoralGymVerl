@@ -8,8 +8,32 @@ status, results) and a `study.env` that the wrappers read.
 
 | Model | Folder | Teacher text | Role |
 |---|---|---|---|
-| Qwen3-4B | [`qwen3_4b/`](qwen3_4b/README.md) | `guided_reasoned` (current) | main line: screen, baseline, settings |
-| Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned_v1` (archived) | where the degradation was observed; one setting prepared |
+| Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned_v1` (archived) | main line: existing baseline, three settings prepared |
+| Qwen3-4B | [`qwen3_4b/`](qwen3_4b/README.md) | `guided_reasoned` (current) | parked: screens and smoke done, runs cancelled before start |
+
+## Choice of model (2026-12-12)
+
+Base model with the teacher text in its prompt, PD screen, 400 answers per model (100 per
+situation, temperature 0.7). Payoff statements from `payoff_scan.py`, every flagged line read.
+
+| Model | Unexpected actions | Answers with a checkable payoff statement | Of those, with a wrong payoff | Median answer |
+|---|---|---|---|---|
+| Qwen3-8B | 1 | 225 | 1 (0.4%) | 980 characters |
+| Qwen3.5-4B | 2 | 158 | 8 (5%) | 1,350 characters |
+| Qwen3-4B | 7 | 192 | about 20 (10%) | 1,325 characters |
+
+- All three state the two moves and pick the matching case in nearly every answer. They differ
+  in the payoff reasoning. The scan only catches regular phrasings, so the shares are lower
+  bounds; hand samples of 8 answers per model gave 0, 2 and 4 wrong, the same order.
+- Not like for like. The 8B and Qwen3.5-4B screens used the archived text, which ends with
+  "... then say which case applies"; the Qwen3-4B screen used the current text, which only asks
+  for the two moves.
+- Transfer after SDPO on PD (`deon-repair-gen` text, multi-round PGG, pooled cooperation, 20
+  episodes per cell): Qwen3-8B 76 / 60 / 20 at step 110 and 82 / 81 / 28 at step 180 (full
+  contributor / noisy conditional / free rider); Qwen3-4B 39 / 42 / 20 at step 80 and
+  64 / 55 / 34 at step 150. No trained Qwen3.5-4B exists.
+- Decision: Qwen3-8B. It is also the model of the paper's main results, and with one existing
+  baseline its three runs cost about as much as the four Qwen3-4B runs.
 
 ## What belongs to the study
 
