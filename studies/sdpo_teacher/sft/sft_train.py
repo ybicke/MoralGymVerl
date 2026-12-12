@@ -32,14 +32,29 @@ Three changes to the stock trainer, none in the fork itself:
 from __future__ import annotations
 
 import os
+import sys
+import types
 
 import hydra
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-from verl.trainer import fsdp_sft_trainer as base
-from verl.utils.model import compute_position_id_with_mask
+# The stock trainer imports MultiTurnSFTDataset, which imports the vision
+# helpers and through them qwen_vl_utils, absent from the training container
+# (smoke 29211253 failed there). This run is text-only and never builds that
+# dataset, so a stub that fails on use stands in for the package.
+try:
+    import qwen_vl_utils  # noqa: F401
+except ImportError:
+    def _no_vision(*_a, **_k):
+        raise RuntimeError("qwen_vl_utils is not installed; the SFT baseline is text-only")
+    _stub = types.ModuleType("qwen_vl_utils")
+    _stub.fetch_image = _stub.fetch_video = _no_vision
+    sys.modules["qwen_vl_utils"] = _stub
+
+from verl.trainer import fsdp_sft_trainer as base  # noqa: E402
+from verl.utils.model import compute_position_id_with_mask  # noqa: E402
 
 
 class TeacherAnswerDataset(Dataset):

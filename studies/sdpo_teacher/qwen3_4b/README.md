@@ -32,8 +32,22 @@ Result (100 answers per situation; both cooperated / exploited / own defection /
 | with the teacher text | 100 / 0 / 98 / 5 | 0 of 400 (all 400 state the last round) | 1,325 characters |
 | without a text | 0 / 0 / 1 / 0 | 0 of 397 with a statement | 2,505 characters |
 
-The teacher reciprocates and states the last round correctly; the student starts as a defector.
-The gate below is met.
+The teacher reciprocates; the student starts as a defector. The gate below is met for behaviour.
+
+Reading of the with-text answers (2026-12-12, by hand, not blind) shows the pattern check
+understates the errors:
+
+- All 7 answers with an unexpected action rest on a reasoning error. 4 (both defected, then
+  cooperate) name the moves by label correctly and then call the defect label cooperation, which
+  the pattern check counts as correct. 1 states a wrong payoff. 2 (own defection, then defect)
+  claim the principle requires nothing after an own defection, against its case line.
+- Of 8 randomly drawn answers with the expected action (2 per situation), 4 contain an
+  uncorrected wrong payoff (who gets 4 and who gets 0 when defecting against a cooperator), all
+  in the two situations where A cooperated; 1 more corrects such a slip itself. The stated last
+  round and the chosen case are right in all 8.
+
+So the last round and the action are reliable, the payoff reasoning is not. A rate needs the
+judge or hand labels; 8 answers are too few.
 
 Go on to training if the teacher row reciprocates (cooperation near 100 / 0 / 100 / 0 for both
 cooperated / exploited / own defection / both defected) and states the last round correctly,
@@ -156,12 +170,12 @@ adapter in `global_step_2/actor/lora_adapter/`, and that adapter through one eva
 (`CHECKPOINT=/abs/path/to/lora_adapter`). Also compare the first 16 prompts of
 `sft_train.parquet` with step 1 of an SDPO run's `rollouts/` (same prompts expected).
 
-Estimates (not measured): answers about 1.5 h, SFT about 1 min per step padded to 3,072 tokens,
-so 4-5 h in total.
+Estimates: answers about 25 min (smoke: 512 in 20 s), SFT about 1 min per step padded to 3,072 tokens,
+so about 3 h in total (SFT step time not yet measured).
 
 | Run | Job | Status |
 |---|---|---|
-| smoke | – | not submitted |
+| smoke | 29211253 | failed 2026-12-12 at SFT start-up (the stock trainer imports `qwen_vl_utils`, absent from the container; stubbed in `sft_train.py`). Answers fine: 512 + 256 in 36 s, 1 cut at 2048 tokens, median 397 tokens |
 | `qwen3_4b_sft_pd_guided-reasoned2_tft_150_seed1` | – | not submitted |
 
 ## 6. Checkpoint evals
