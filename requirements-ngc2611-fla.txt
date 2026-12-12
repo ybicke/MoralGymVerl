@@ -1,0 +1,11 @@
+# Added on top of moralgym-verl-ngc2611.sif by Apptainer.ngc2611-fla.def,
+# under the same constraint as requirements-ngc2611.txt (no package of the NGC
+# image may change).
+#
+# flash-linear-attention: Triton kernels for the Gated DeltaNet recurrence that
+# transformers' Qwen3.5 uses when the package is importable. Not 0.5.2 (the
+# version of the transformers Qwen3.5-9B benchmark, PR #48692): it fails to
+# import with the image's Triton 3.9 (autotune key 'BT' is not a kernel
+# argument in fla/ops/cp/chunk_delta_h.py), and transformers then silently
+# keeps the slow reference code. 0.6.0 imports.
+flash-linear-attention==0.6.0

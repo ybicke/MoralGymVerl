@@ -1,0 +1,39 @@
+# Python packages added on top of the NGC vLLM 26.11 image (Apptainer.ngc2611.def).
+#
+# Unlike requirements-gh200.txt (a full freeze for the 25.12.post1 image),
+# this lists only what verl (SDPO) and moralgym_verl need and the image may
+# lack, WITHOUT versions. The def file installs it under a constraints file
+# written from the image's own packages, so nothing the image ships (torch,
+# vllm, transformers 5.20.2, tokenizers, huggingface_hub, flash_attn,
+# flashinfer, numpy, ...) can be replaced: vLLM 0.33.0 requires
+# transformers >= 5.16.1, < 5.21.0. The versions pip resolved are written to
+# /app/pip-freeze.txt inside the image; copy them here once a build is
+# validated to make it reproducible.
+#
+# Source of the list: ~/SDPO/requirements.txt (core verl dependencies) plus
+# the packages moralgym_verl imports.
+
+accelerate
+anthropic
+codetiming
+datasets
+dill
+hydra-core
+latex2sympy2
+latex2sympy2_extended
+math-verify[antlr4_9_3]
+omegaconf
+openai
+pandas
+peft
+pyarrow
+pybind11
+pylatexenc
+ray[default]
+scipy
+tensorboard
+tensordict
+tiktoken
+torchdata
+wandb
+word2number

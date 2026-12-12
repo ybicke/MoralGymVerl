@@ -61,6 +61,8 @@ HF_HOME = os.environ.get("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
 KNOWN = {
     "Qwen/Qwen3-8B": {"enable_thinking": False},
     "Qwen/Qwen3-4B-Instruct-2507": {},   # non-thinking variant: no enable_thinking branch
+    "Qwen/Qwen3.5-4B": {"enable_thinking": False},   # thinks unless the kwarg is false
+    "Qwen/Qwen3.5-9B": {"enable_thinking": False},
     "meta-llama/Llama-3.1-8B-Instruct": {},
     "google/gemma-2-9b-it": {},
     "google/gemma-3-12b-it": {},

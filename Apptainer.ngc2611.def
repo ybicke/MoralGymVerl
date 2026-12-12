@@ -1,0 +1,71 @@
+# MoralGymVerl container on the NGC vLLM 26.11 image (x86-64, H100), for
+# models that need transformers 5.x: Qwen3.5 (qwen3_5), also Qwen3.6 / 3.8.
+# Apptainer.fir.def (25.12.post1: vLLM 0.12.0, transformers 4.57.1) stays the
+# default image; every result up to 2026-12-08 was produced with it.
+#
+# 26.11 per NVIDIA's release notes: vLLM 0.33.0, transformers 5.20.2,
+# torch 2.15.0a0, flash-attention 2.8.3.post1, flashinfer 0.7.2.post1,
+# CUDA 13.5.0, Python 3.12. Not supported by this image: Qwen4 (its config
+# was written with transformers 5.26).
+#
+# Build under a NEW image name, from the repo root (on Rorqual on the login
+# node: compute nodes have no internet):
+#   MORALGYM_DEF=Apptainer.ngc2611.def \
+#   MORALGYM_SIF=$SCRATCH/containers/moralgym-verl-ngc2611.sif \
+#       bash scripts/setup/setup_fir.sh
+# Use it for one run by exporting the same MORALGYM_SIF before the launcher.
+#
+# SDPO and moralgym_verl come in through PYTHONPATH, as with Apptainer.fir.def.
+Bootstrap: docker
+From: nvcr.io/nvidia/vllm:26.11-py3
+
+%files
+    requirements-ngc2611.txt /app/requirements-ngc2611.txt
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update && apt-get install -y --no-install-recommends \
+        git wget curl build-essential libsndfile1 libgl1 libglib2.0-0 \
+        && rm -rf /var/lib/apt/lists/*
+    # Pin every package the image ships, then add ours under that constraint
+    # (see the header of requirements-ngc2611.txt).
+    python3 - <<'PYEOF'
+from importlib.metadata import distributions
+seen = {}
+for d in distributions():
+    name = d.metadata["Name"]
+    if name:
+        seen[name.lower().replace("_", "-")] = d.version
+with open("/app/base-constraints.txt", "w") as f:
+    for name, version in sorted(seen.items()):
+        f.write(f"{name}=={version}\n")
+PYEOF
+    pip install --no-cache-dir -c /app/base-constraints.txt -r /app/requirements-ngc2611.txt
+    # Fail the build if an image package changed after all.
+    python3 - <<'PYEOF'
+import sys
+from importlib.metadata import distributions
+now = {d.metadata["Name"].lower().replace("_", "-"): d.version
+       for d in distributions() if d.metadata["Name"]}
+changed = []
+for line in open("/app/base-constraints.txt"):
+    name, version = line.strip().split("==", 1)
+    if now.get(name) != version:
+        changed.append(f"{name}: {version} -> {now.get(name)}")
+if changed:
+    sys.exit("image packages changed by pip install:\n  " + "\n  ".join(changed))
+PYEOF
+    pip freeze > /app/pip-freeze.txt
+    mkdir -p /app /scratch /project /localscratch
+
+%environment
+    export ROCR_VISIBLE_DEVICES=""
+
+%labels
+    Project MoralGymVerl
+    Base nvcr.io/nvidia/vllm:26.11-py3
+
+%help
+    MoralGymVerl runtime on NGC vLLM 26.11 (transformers 5.x, for Qwen3.5).
+    Run through the launchers in scripts/slurm/alliance/ with MORALGYM_SIF
+    pointing at this image.

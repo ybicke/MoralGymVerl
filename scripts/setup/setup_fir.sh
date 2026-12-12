@@ -29,12 +29,15 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "${REPO_ROOT}/scripts/slurm/alliance/fir_env.sh" "${REPO_ROOT}"
 SDPO_DIR="${SDPO_DIR:-${HOME}/SDPO}"
 SCRATCH="${SCRATCH:?SCRATCH must be set}"
+# Definition file for step 3. Another image is built by setting it together
+# with MORALGYM_SIF (see the header of Apptainer.ngc2611.def).
+DEF_FILE="${MORALGYM_DEF:-Apptainer.fir.def}"
 
 echo "=== MoralGymVerl setup for Fir ==="
 echo "  Repo:       ${REPO_ROOT}"
 echo "  SDPO:       ${SDPO_DIR}"
 echo "  venv:       ${FIR_VENV}"
-echo "  Container:  ${FIR_SIF}"
+echo "  Container:  ${FIR_SIF}  (from ${DEF_FILE})"
 echo "  HF_HOME:    ${HF_HOME}"
 echo "  Node:       $(hostname)  job: ${SLURM_JOB_ID:-none (login node)}"
 echo ""
@@ -68,8 +71,8 @@ else
     export APPTAINER_TMPDIR="${SLURM_TMPDIR:-${SCRATCH}/.apptainer/tmp}"
     mkdir -p "${APPTAINER_CACHEDIR}" "${APPTAINER_TMPDIR}"
     cd "${REPO_ROOT}"   # %files paths in the .def are relative to here
-    echo "      building ${FIR_SIF} from Apptainer.fir.def (this takes a while)..."
-    apptainer build --fakeroot "${FIR_SIF}.partial" Apptainer.fir.def
+    echo "      building ${FIR_SIF} from ${DEF_FILE} (this takes a while)..."
+    apptainer build --fakeroot "${FIR_SIF}.partial" "${DEF_FILE}"
     mv "${FIR_SIF}.partial" "${FIR_SIF}"
     echo "      written: ${FIR_SIF} ($(du -h "${FIR_SIF}" | cut -f1))"
 fi

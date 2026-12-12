@@ -51,6 +51,13 @@ def load_model_for_eval(
     return model, tokenizer
 
 
+def text_config_of(hf_config):
+    """The language-model config: `text_config` where the checkpoint's
+    config nests it (Qwen3.5 is published as a vision-language model),
+    the config itself otherwise."""
+    return getattr(hf_config, "text_config", None) or hf_config
+
+
 def load_vllm_for_eval(checkpoint: Optional[str], base_model: str,
                        max_model_len: int, seed: int):
     """vLLM engine for batched evaluation, dispatching like
@@ -69,13 +76,19 @@ def load_vllm_for_eval(checkpoint: Optional[str], base_model: str,
         else:
             model_path = checkpoint
     # Never ask for more context than the model has (Gemma-2: 8192).
-    native_len = AutoConfig.from_pretrained(model_path).max_position_embeddings
+    hf_config = AutoConfig.from_pretrained(model_path)
+    native_len = text_config_of(hf_config).max_position_embeddings
+    # A model with a vision tower (Qwen3.5) is served text-only: our prompts
+    # carry no images, and the encoder would only take GPU memory.
+    text_only = ({"language_model_only": True}
+                 if getattr(hf_config, "vision_config", None) is not None else {})
     llm = LLM(
         model=model_path, dtype="bfloat16", seed=seed,
         max_model_len=min(max_model_len, native_len),
         gpu_memory_utilization=0.85,
         enable_lora=lora_request is not None,
         **({"max_lora_rank": lora_rank} if lora_rank else {}),
+        **text_only,
     )
     tokenizer = AutoTokenizer.from_pretrained(model_path)
     return llm, tokenizer, lora_request

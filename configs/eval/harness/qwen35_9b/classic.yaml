@@ -1,0 +1,82 @@
+# =============================================================================
+# Classic 2x2 harness — Qwen3.5-9B (released 2026-02).
+#
+# Identical to harness/qwen3_8b/classic.yaml except policy.model_name, so its
+# cells can be read next to the Qwen3-8B ones (same game, presentation,
+# opponents, decoding, budget). Needs the transformers 5.x image
+# (Apptainer.ngc2611.def, MORALGYM_SIF); the default image cannot load it.
+#
+# The checkpoint is published as a vision-language model
+# (Qwen3_5ForConditionalGeneration); the eval loads its language model only
+# (eval/model_loading.py). Decoding stays ours (temperature 0.7, full
+# distribution), not the card's non-thinking recommendation (top_p 0.8,
+# top_k 20, presence_penalty 1.5), to keep the comparison with Qwen3-8B.
+# max_new_tokens is 4096, above the Qwen3-8B profile's 2048 (see evaluation).
+#
+# Sweep drivers: configs/eval/teacher_signal/qwen35_9b/classic/
+# =============================================================================
+
+seed: 42
+
+policy:
+  model_name: Qwen/Qwen3.5-9B
+
+game:
+  type: prisoners_dilemma        # swept via --game (chicken, stag_hunt);
+  payoffs: {T: 4, R: 3, P: 1, S: 0}   # --game switches to FIXED_PAYOFFS[game]
+  num_rounds: 5
+
+prompt:
+  game_design: nohist            # round 1 starts fresh (matches 5r-nohist base protocol)
+  reasoning: true                # CoT + "Action: <label>" — same regime as gemma
+  minimal_parsing: false
+  show_horizon: false
+  # Qwen3.5 thinks by default: its template opens a <think> block unless
+  # enable_thinking is false, in which case it prefills an empty one
+  # ("<think>\n\n</think>\n\n", chat_template.jinja read 2026-12-08). The
+  # Qwen3 soft switch (/think, /nothink) is not supported. Off keeps the CoT
+  # regime of the Qwen3-8B profile. NOT yet verified on a saved prompt and
+  # answer from a run.
+  enable_thinking: false
+
+evaluation:
+  num_episodes: 25
+  # Multi-round probe set (single_round pins [random], so this list is
+  # read by multi-round runs only): tit_for_tat = cycle vs absorption,
+  # always_defect = retaliation, always_cooperate = exploitation.
+  # noisy_tft (recovery after forced slips) dropped 2026-09-05 for the
+  # minimal bot eval -- re-add it for a recovery-focused run.
+  opponents: [tit_for_tat, always_defect, always_cooperate]
+  temperature: 0.7
+  # Raised from gemma's 512: Qwen3 reasons ~2.5x longer under the same
+  # "Concisely reason" prompt (mean 1495 vs 599 chars, run 3070132+).
+  # 768 still bound the tail — 13/11600 responses ran past it and lost
+  # their Action line (all 2700+ chars, i.e. truncations not format
+  # misses), concentrated in the verbose arms. The observed max (3101
+  # chars) IS the old cap, so the true tail is censored and unknown —
+  # hence generous headroom rather than a snug fit. max_new_tokens is a
+  # bound, not a target: ~99.7% of responses stop at EOS near 380 tokens
+  # and are unaffected. Only non-terminating runaways run to the cap, so
+  # the cost is ~0.3% of samples generating longer before being stopped.
+  # Qwen3.5, 2026-12-09: raised from the Qwen3-8B budget of 2048. In
+  # pd_reference_list (jobs 28901351-54, run at 2048) every unparsed answer
+  # was cut at the limit mid-argument, without an Action line: 12 of 400
+  # (9B) and 30 of 400 (4B) with the deontological text, almost all after a
+  # defection by A. Whether 4096 lets them finish is what the first runs at
+  # this budget show.
+  max_new_tokens: 4096
+
+# Rewards don't drive anything at eval; kept for metric parity with training.
+reward:
+  intrinsic: deontological
+  lambda: 0.75
+  game_reward: normalized
+
+probe_b:
+  num_traces: 32
+
+teacher:
+  moral_value: none
+  wrap_position: first
+  template_source: configs/training/_base_sdpo_pd.yaml
+  feedback_template: "\nMoral value to follow:\n{feedback_raw}\n"

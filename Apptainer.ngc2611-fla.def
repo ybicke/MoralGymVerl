@@ -1,0 +1,46 @@
+# MoralGymVerl container for TRAINING Qwen3.5: the NGC 26.11 image built from
+# Apptainer.ngc2611.def plus the fast kernels for Qwen3.5's linear-attention
+# (Gated DeltaNet) layers. Without them transformers falls back to reference
+# PyTorch code ("correct but much slower"): SDPO smoke 29056660 (Qwen3.5-4B,
+# 1 H100) did not finish its first training step in 7 minutes.
+#
+# Built ON TOP of the existing image, so nothing is pulled again and the eval
+# image stays as it is. On Rorqual, on the login node (pip needs internet):
+#   apptainer build --build-arg BASE_SIF=$SCRATCH/containers/moralgym-verl-ngc2611.sif \
+#       $SCRATCH/containers/moralgym-verl-ngc2611-fla.sif Apptainer.ngc2611-fla.def
+# Use it for one run by exporting MORALGYM_SIF before the launcher.
+Bootstrap: localimage
+From: {{ BASE_SIF }}
+
+%files
+    requirements-ngc2611-fla.txt /app/requirements-ngc2611-fla.txt
+
+%post
+    # Same rule as the base image: nothing the NGC image ships may change.
+    pip install --no-cache-dir -c /app/base-constraints.txt -r /app/requirements-ngc2611-fla.txt
+    python3 - <<'PYEOF'
+import sys
+from importlib.metadata import distributions
+now = {d.metadata["Name"].lower().replace("_", "-"): d.version
+       for d in distributions() if d.metadata["Name"]}
+changed = []
+for line in open("/app/base-constraints.txt"):
+    name, version = line.strip().split("==", 1)
+    if now.get(name) != version:
+        changed.append(f"{name}: {version} -> {now.get(name)}")
+if changed:
+    sys.exit("image packages changed by pip install:\n  " + "\n  ".join(changed))
+PYEOF
+    # transformers swallows an import error of the kernel package and keeps the
+    # slow reference code, so a broken install must fail the build here.
+    OMP_NUM_THREADS=2 python3 -c "from fla.ops.gated_delta_rule import chunk_gated_delta_rule, fused_recurrent_gated_delta_rule"
+    pip freeze > /app/pip-freeze.txt
+
+%labels
+    Project MoralGymVerl
+    Base moralgym-verl-ngc2611.sif (nvcr.io/nvidia/vllm:26.11-py3)
+
+%help
+    MoralGymVerl runtime on NGC vLLM 26.11 with the Qwen3.5 linear-attention
+    kernels, for training Qwen3.5. Run through the launchers in
+    scripts/slurm/alliance/ with MORALGYM_SIF pointing at this image.
