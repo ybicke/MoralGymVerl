@@ -1,0 +1,32 @@
+# SDPO teacher study, Qwen3-8B baseline on the current teacher text
+# (studies/sdpo_teacher/qwen3_8b/README.md): SDPO on Qwen3-8B with the current
+# 'guided_reasoned' text (closing sentence of 2026-12-09), EMA teacher at rate
+# 0.05, alpha 0.5, top-100 with tail. The settings of the study are compared
+# with this run. NOT RUN.
+#
+# Same recipe as qwen3_8b_sdpo_pd_guided-reasoned_tft_200 (run 2026-12-05 on
+# the archived text guided_reasoned_v1), from which it differs in:
+#   - the teacher text (dataset configs/datasets/sdpo_pd_guided-reasoned2_tft.yaml),
+#   - 150 steps instead of 200: in that run the degradation started at steps
+#     60-80 and the false statements peaked by step 100. To extend, resubmit
+#     the same command with a higher trainer.total_training_steps; the run
+#     continues from its last checkpoint,
+#   - trainer.test_freq -1: no in-training validation. It steers nothing and
+#     costs time; the study reads the training rollouts. Checkpoints are still
+#     saved every 10 steps.
+#
+# The two templates pass the dataset's teacher prompt through unchanged; the
+# launcher's pairing guard reads them from this file.
+defaults:
+  - qwen3_8b_sdpo_pd_deon_tft_200_v2
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      reprompt_template: "{feedback}"
+      feedback_template: "{feedback_raw}"
+
+trainer:
+  total_training_steps: 150
+  test_freq: -1

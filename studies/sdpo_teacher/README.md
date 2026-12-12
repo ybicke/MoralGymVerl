@@ -8,7 +8,7 @@ status, results) and a `study.env` that the wrappers read.
 
 | Model | Folder | Teacher text | Role |
 |---|---|---|---|
-| Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned_v1` (archived) | main line: existing baseline, three settings prepared |
+| Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned` (current) | main line: baseline and three settings prepared; an earlier baseline exists on the archived text |
 | Qwen3-4B | [`qwen3_4b/`](qwen3_4b/README.md) | `guided_reasoned` (current) | parked: screens and smoke done, runs cancelled before start |
 
 ## Choice of model (2026-12-12)
@@ -32,8 +32,8 @@ situation, temperature 0.7). Payoff statements from `payoff_scan.py`, every flag
   episodes per cell): Qwen3-8B 76 / 60 / 20 at step 110 and 82 / 81 / 28 at step 180 (full
   contributor / noisy conditional / free rider); Qwen3-4B 39 / 42 / 20 at step 80 and
   64 / 55 / 34 at step 150. No trained Qwen3.5-4B exists.
-- Decision: Qwen3-8B. It is also the model of the paper's main results, and with one existing
-  baseline its three runs cost about as much as the four Qwen3-4B runs.
+- Decision: Qwen3-8B, the model of the paper's main results, on the current text (four runs,
+  since the existing 8B baseline was trained on the archived wording).
 
 ## What belongs to the study
 
