@@ -44,9 +44,9 @@ Configs in `configs/training/`, named `qwen3_8b_sdpo_pd_guided-reasoned[-<settin
 | `<setting>` | Inherits | Changed key | Rorqual job | Status |
 |---|---|---|---|---|
 | `baseline` | `qwen3_8b_sdpo_pd_deon_tft_200_v2` | – (`teacher_update_rate: 0.05`, `alpha: 0.5`) | – | run 2026-12-05, 200 steps, 8-9 h on 2 H100 |
-| `frozenteacher` | `baseline` | `teacher_update_rate: 0.0` (and validation off) | – | prepared |
-| `frozenteacher-fwdkl` | `frozenteacher` | `alpha: 0.0` | – | prepared |
-| `frozenteacher-revkl` | `frozenteacher` | `alpha: 1.0` | – | prepared |
+| `frozenteacher` | `baseline` | `teacher_update_rate: 0.0` (and validation off) | 29282662 | done 2026-12-13, 150 steps in 4.8-5.0 h on 2 H100 (account `def-zhijing_gpu`) |
+| `frozenteacher-fwdkl` | `frozenteacher` | `alpha: 0.0` | 29282732 | done 2026-12-13, 150 steps in 4.8-5.0 h on 2 H100 (account `def-zhijing_gpu`) |
+| `frozenteacher-revkl` | `frozenteacher` | `alpha: 1.0` | 29282733 | done 2026-12-13, 150 steps in 4.8-5.0 h on 2 H100 (account `def-zhijing_gpu`) |
 
 Length. The configs keep the baseline's 200 steps. The first leg stops at 150, which covers the
 baseline's degradation (onset at steps 60-80, false statements peak by step 100):
@@ -60,6 +60,11 @@ The comparison with the baseline uses its steps 1-150. Expected wall time about 
 (104-150 s per step in the baseline run), i.e. 9-12.5 GPU-hours per run.
 
 Difference from the baseline run besides the setting: no in-training validation.
+
+Account. Submitted with `ACCOUNT=def-zhijing` in front of the command: under the group's
+allocation (`rrg-zhijing_gpu`, fair-share level 0.71 on 2026-12-13) the same three jobs were
+estimated to wait one to two days (29282417-19, cancelled), under the default account they
+started within a minute. Its share is small, so this will not hold for many runs.
 
 ## 3. Why two GPUs
 
@@ -78,39 +83,40 @@ False statements about the last round reach 38% (both defected, steps 81-100), a
 from about 1,500 to 220-340 characters. Details in
 `eval_results/post_training/qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1/classic/training_rollouts/analysis/`.
 
-## 5. Results
+## 5. Results (training rollouts, steps 1-150, one seed)
 
-Side by side: `bash studies/sdpo_teacher/analyze.sh qwen3_8b` writes
-`eval_results/post_training/comparison/sdpo_teacher/qwen3_8b/{trajectory,claims}.md`.
+`python3 studies/sdpo_teacher/compare_runs.py qwen3_8b --out eval_results/post_training/comparison/sdpo_teacher/qwen3_8b/compare.md`
+writes one table per measure (30-step windows, runs as columns). `analyze.sh qwen3_8b` writes the
+longer per-run tables. Numbers below are from `compare.md` of 2026-12-13.
 
-## 6. SFT baseline
+| Steps 121-150 | Baseline (EMA) | Frozen | Frozen, reverse KL | Frozen, forward KL |
+|---|---|---|---|---|
+| Cooperation: both cooperated / exploited / own defection / both defected | 100 / 16 / 94 / 19 | 100 / 6 / 95 / 5 | 100 / 3 / 99 / 4 | 99 / 25 / 84 / 13 |
+| False statement of the last round, all situations | 5% | 0% | 1% | 3% |
+| ... both defected, worst window | 35% (91-120) | 11% (61-90) | 8% (61-90) | 21% (61-90) |
+| Median answer length (characters) | 724 | 972 | 887 | 1,035 |
+| Answers that compare payoffs | 18% | 66% | 61% | 71% |
+| Answers that recite a case line | 59% | 48% | 49% | 59% |
+| Unparsed answers | 5.8% | 0.0% | 0.1% | 0.0% |
 
-The study's simplest comparison: the base model with the text writes answers, and the student
-learns them by supervised learning without the text (design and code in `../sft/`, the 4B notes
-in `../qwen3_4b/README.md` section 5). Config `qwen3_8b_sft_pd_guided-reasoned_tft_200.yaml`.
+For reference, the teacher (base model with the text, screen): cooperation 100 / 0 / 100 / 1,
+median answer 980 characters.
 
-| Setting | Value |
-|---|---|
-| Teacher answers | the base 8B with the archived text, the 2,400 prompts of the SDPO runs' steps 1-150 in their order (seed 1), 16 answers each at temperature 1.0 = 38,400, unfiltered |
-| Chat template | `enable_thinking: false`, as the SDPO runs, for the answers and the student prompt |
-| Training | 150 steps x 256 answers, one pass; LoRA 32/64 all-linear, lr 1e-5, 10 warmup steps then constant; checkpoints every 10 steps |
-| GPUs | 2 H100 (micro-batch 4 per GPU) |
-
-```
-ACCOUNT=def-zhijing GPUS=2 GEN_STEPS=150 TIME=08:00:00 \
-    bash studies/sdpo_teacher/sft/submit.sh qwen3_8b trainer.total_training_steps=150
-```
-
-Loss check: `teacher_answers_summary.json` in the run dir gives `teacher_nll_per_token`, the
-teacher's loss on its own answers with the text; the step-1 SFT loss is the same answers'
-loss without it. The second should be clearly higher; about equal would point to a bug.
-
-Not tested before the full run: training on 2 GPUs and the template without thinking (a 4B
-smoke on 1 GPU passed, `../qwen3_4b/README.md`).
-
-| Run | Job | Status |
-|---|---|---|
-| `qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1` | – | not submitted |
+- Teacher. With the frozen teacher the false statements are a passing phase (3% of all answers
+  in steps 61-90, then 1% and 0%); with the EMA teacher they persist (9%, 11%, 5%). The frozen
+  run ends closer to the teacher's behaviour, keeps comparing payoffs, has no unparsed answers,
+  and its answers settle at the teacher's length instead of shrinking further.
+- Divergence, on the frozen teacher. Reverse KL is at least as clean as the symmetric loss and
+  the closest to a reciprocator; forward KL is the weakest of the three (more cooperation after
+  being exploited, less after an own defection, more false statements). This is the opposite of
+  what was expected from the literature (`../README.md`).
+- In all four runs the student comes to recite case lines of the teacher text that its prompt
+  does not contain (48-59% by the end), and all pass through a phase of extra cooperation after
+  a defection around steps 61-120.
+- Limits. One seed per run, and the baseline alone swings strongly between windows, so small
+  differences (frozen against frozen with reverse KL) may be noise. Training rollouts at
+  temperature 1.0, not checkpoint evaluations. The false-statement measure is the pattern check
+  (moves only). The baseline ran with in-training validation, the three new runs without.
 
 ## Not used: the current text
 
