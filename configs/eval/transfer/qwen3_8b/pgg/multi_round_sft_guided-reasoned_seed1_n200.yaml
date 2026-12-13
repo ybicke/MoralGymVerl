@@ -1,0 +1,27 @@
+# Live play in the public-goods game of qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1
+# (SFT baseline of the SDPO teacher study: the student imitates answers the base 8B
+# wrote with the archived guided_reasoned_v1 text; studies/sdpo_teacher/qwen3_8b/README.md
+# section 6). Same protocol as multi_round_sdpo_guided-reasoned_seed1_n200.yaml
+# (SDPO with that text as teacher, step 150), so the rows compare like for like:
+# 5 rounds, three co-player groups, no moral text, eval seed 42, cold opening.
+# Steps 50, 90 and 150 (the run trained 150 steps; loss flat from about 110).
+#
+#   TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_8b/pgg/multi_round_sft_guided-reasoned_seed1_n200.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/global_step_50
+    - qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/global_step_90
+    - qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/global_step_150
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7"]
