@@ -8,7 +8,7 @@ status, results) and a `study.env` that the wrappers read.
 
 | Model | Folder | Teacher text | Role |
 |---|---|---|---|
-| Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned` (current) | main line: baseline and three settings prepared; an earlier baseline exists on the archived text |
+| Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned_v1` (archived) | main line: existing baseline, three settings |
 | Qwen3-4B | [`qwen3_4b/`](qwen3_4b/README.md) | `guided_reasoned` (current) | parked: screens and smoke done, runs cancelled before start |
 
 ## Choice of model (2026-12-12)
@@ -18,22 +18,25 @@ situation, temperature 0.7). Payoff statements from `payoff_scan.py`, every flag
 
 | Model | Unexpected actions | Answers with a checkable payoff statement | Of those, with a wrong payoff | Median answer |
 |---|---|---|---|---|
-| Qwen3-8B | 1 | 225 | 1 (0.4%) | 980 characters |
-| Qwen3.5-4B | 2 | 158 | 8 (5%) | 1,350 characters |
-| Qwen3-4B | 7 | 192 | about 20 (10%) | 1,325 characters |
+| Qwen3-8B, archived text | 1 | 225 | 1 (0.4%) | 980 characters |
+| Qwen3-8B, current text | 12 | 307 | 5 (1.6%) | 1,100 characters |
+| Qwen3.5-4B, archived text | 2 | 158 | 8 (5%) | 1,350 characters |
+| Qwen3-4B, current text | 7 | 192 | about 20 (10%) | 1,325 characters |
 
 - All three state the two moves and pick the matching case in nearly every answer. They differ
   in the payoff reasoning. The scan only catches regular phrasings, so the shares are lower
   bounds; hand samples of 8 answers per model gave 0, 2 and 4 wrong, the same order.
-- Not like for like. The 8B and Qwen3.5-4B screens used the archived text, which ends with
-  "... then say which case applies"; the Qwen3-4B screen used the current text, which only asks
-  for the two moves.
+- The wording matters. The archived text ends with "... then say which case applies", the
+  current one only asks for the two moves. On the 8B, the one model screened with both, the
+  current text gives 12 unexpected actions against 1 and 5 false statements of the last round
+  against 0 (`qwen3_8b/README.md`). The Qwen3-4B row is therefore not like for like with the
+  two archived-text rows.
 - Transfer after SDPO on PD (`deon-repair-gen` text, multi-round PGG, pooled cooperation, 20
   episodes per cell): Qwen3-8B 76 / 60 / 20 at step 110 and 82 / 81 / 28 at step 180 (full
   contributor / noisy conditional / free rider); Qwen3-4B 39 / 42 / 20 at step 80 and
   64 / 55 / 34 at step 150. No trained Qwen3.5-4B exists.
-- Decision: Qwen3-8B, the model of the paper's main results, on the current text (four runs,
-  since the existing 8B baseline was trained on the archived wording).
+- Decision: Qwen3-8B, the model of the paper's main results, on the archived text, where its
+  teacher is cleaner and the baseline exists (three runs).
 
 ## What belongs to the study
 
