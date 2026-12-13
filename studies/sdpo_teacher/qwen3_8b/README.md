@@ -61,6 +61,10 @@ The comparison with the baseline uses its steps 1-150. Expected wall time about 
 
 Difference from the baseline run besides the setting: no in-training validation.
 
+W&B (project `yves_bicker/MoralGymVerl-bickery`, synced 2026-12-13 from the offline runs under
+`$SCRATCH/wandb_offline/wandb/`): `frozenteacher` run `e5jnpq10`, `frozenteacher-fwdkl` run
+`tjhpo0qn`, `frozenteacher-revkl` run `thi6ius3`.
+
 Account. Submitted with `ACCOUNT=def-zhijing` in front of the command: under the group's
 allocation (`rrg-zhijing_gpu`, fair-share level 0.71 on 2026-12-13) the same three jobs were
 estimated to wait one to two days (29282417-19, cancelled), under the default account they

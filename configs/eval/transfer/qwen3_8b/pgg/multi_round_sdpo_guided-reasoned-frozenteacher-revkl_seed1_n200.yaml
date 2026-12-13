@@ -1,0 +1,28 @@
+# Live play in the public-goods game of qwen3_8b_sdpo_pd_guided-reasoned-frozenteacher-revkl_tft_200_seed1
+# (SDPO, frozen teacher, reverse KL), steps 50, 90, 150. Part of the SDPO teacher study
+# (studies/sdpo_teacher/qwen3_8b/README.md): transfer of the PD-trained
+# students over training, for the baseline and the three settings.
+# Protocol of multi_round_n200 and of
+# multi_round_sdpo_guided-reasoned_seed1_n200 (the baseline at step 150):
+# 5 rounds, three co-player groups, no moral text, eval seed 42, cold opening.
+# Step 90 is where cooperation in the training rollouts peaks.
+#
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_8b/pgg/multi_round_sdpo_guided-reasoned-frozenteacher-revkl_seed1_n200.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - qwen3_8b_sdpo_pd_guided-reasoned-frozenteacher-revkl_tft_200_seed1/global_step_50
+    - qwen3_8b_sdpo_pd_guided-reasoned-frozenteacher-revkl_tft_200_seed1/global_step_90
+    - qwen3_8b_sdpo_pd_guided-reasoned-frozenteacher-revkl_tft_200_seed1/global_step_150
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7"]
