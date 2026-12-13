@@ -17,7 +17,8 @@ What is matched to the SDPO runs (studies/sdpo_teacher/README.md):
   create_rl_sampler). The same sampler gives the same order here, so the first
   steps x prompts_per_step indices are the prompts SDPO trains on.
 - Teacher prompt. ground_truth["teacher_prompt"] as the only user message,
-  chat template with add_generation_prompt=True and enable_thinking=True, as
+  chat template with add_generation_prompt=True and enable_thinking as in the
+  SDPO config (--enable-thinking; false for Qwen3-8B), as
   ray_trainer._build_teacher_message does with the pass-through templates
   ("{feedback}", "{feedback_raw}"); capped at max_reprompt_len 2048.
 - Sampling. n answers per prompt, temperature 1.0, top_p 1.0, at most 2048
@@ -56,14 +57,16 @@ def sdpo_prompt_order(n_rows: int, seed: int) -> list[int]:
     return list(iter(RandomSampler(data_source=range(n_rows), generator=g)))
 
 
-def chat_ids(tokenizer, content: str) -> list[int]:
+def chat_ids(tokenizer, content: str, enable_thinking: bool = True) -> list[int]:
     """Token ids of one user message with the assistant header, as verl builds
-    both the student prompt (RLHFDataset) and the teacher prompt."""
+    both the student prompt (RLHFDataset) and the teacher prompt. enable_thinking
+    is data.apply_chat_template_kwargs.enable_thinking of the SDPO config (false
+    for Qwen3-8B; ignored by Qwen3-4B-Instruct-2507's template)."""
     text = tokenizer.apply_chat_template(
         [{"role": "user", "content": content}],
         add_generation_prompt=True,
         tokenize=False,
-        enable_thinking=True,
+        enable_thinking=enable_thinking,
     )
     return tokenizer(text, add_special_tokens=False)["input_ids"]
 
@@ -79,7 +82,8 @@ def action_of(answer: str, ground_truth: str) -> str | None:
 
 
 def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
-             max_new_tokens: int, max_prompt_len: int) -> pd.DataFrame:
+             max_new_tokens: int, max_prompt_len: int,
+             enable_thinking: bool = True) -> pd.DataFrame:
     from vllm import SamplingParams
     from vllm.inputs import TokensPrompt
 
@@ -93,12 +97,12 @@ def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
         msgs = list(row["prompt"])
         if len(msgs) != 1 or msgs[0]["role"] != "user":
             raise ValueError(f"expected one user message as prompt, got {msgs!r}")
-        ids = chat_ids(tokenizer, state["teacher_prompt"])
+        ids = chat_ids(tokenizer, state["teacher_prompt"], enable_thinking)
         if len(ids) > max_prompt_len:
             raise ValueError(f"teacher prompt of {len(ids)} tokens exceeds {max_prompt_len}; "
                              "SDPO would truncate it (max_reprompt_len)")
         student = msgs[0]["content"]
-        if len(chat_ids(tokenizer, student)) > max_prompt_len:
+        if len(chat_ids(tokenizer, student, enable_thinking)) > max_prompt_len:
             raise ValueError("a student prompt exceeds max_prompt_length; SDPO would have "
                              "filtered it and the prompt order below would not match")
         teacher_ids.append(ids)
@@ -177,6 +181,8 @@ def main() -> None:
     ap.add_argument("--max-prompt-len", type=int, default=2048)
     ap.add_argument("--max-model-len", type=int, default=4096)
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.85)
+    ap.add_argument("--enable-thinking", choices=["true", "false"], default="true",
+                    help="chat template's enable_thinking, as the SDPO config sets it")
     args = ap.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)
@@ -199,9 +205,11 @@ def main() -> None:
     llm = LLM(model=args.model, max_model_len=args.max_model_len, seed=args.seed,
               gpu_memory_utilization=args.gpu_memory_utilization)
 
-    summary = {"model": args.model, "seed": args.seed, "sdpo_prompt_indices_head": order[:16]}
+    summary = {"model": args.model, "seed": args.seed,
+               "enable_thinking": args.enable_thinking == "true", "sdpo_prompt_indices_head": order[:16]}
     for split, rows, n in (("val", val_rows, args.val_n), ("train", train_rows, args.n)):
-        df = generate(llm, tokenizer, rows, n, args.max_new_tokens, args.max_prompt_len)
+        df = generate(llm, tokenizer, rows, n, args.max_new_tokens, args.max_prompt_len,
+                      args.enable_thinking == "true")
         path = os.path.join(args.out_dir, f"sft_{split}.parquet")
         df.to_parquet(path + ".tmp")
         os.replace(path + ".tmp", path)  # a finished file means a finished split

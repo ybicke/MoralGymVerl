@@ -17,7 +17,7 @@
 # config sdpo_pd_<ARM>_tft, 8,000 train / 256 val rows, seed SEED), so the
 # prompts and their order match theirs.
 #
-# Env: SEED (1), TIME (06:00:00), GEN_STEPS (STEPS: SDPO steps whose prompts get
+# Env: SEED (1), TIME (06:00:00), GPUS (1; 2 for the 8B), GEN_STEPS (STEPS: SDPO steps whose prompts get
 # answers, 16 prompts x 16 answers each), ACCOUNT, DRY_RUN.
 set -euo pipefail
 
@@ -49,6 +49,13 @@ MORALGYM_CKPT_ROOT="${MORALGYM_CKPT_ROOT:-${SCRATCH}/moralgym_verl_runs}"
 DATASET_DIR="${SCRATCH}/moralgym_verl_datasets/${RUN_NAME}"
 TIME="${TIME:-06:00:00}"
 MODEL_ID="$("${FIR_HOST_PYTHON}" -c "import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))['model']['partial_pretrain'])" "${CONFIG_FILE}")"
+# The teacher answers use the chat template as the SFT config does (and SDPO).
+ENABLE_THINKING="$("${FIR_HOST_PYTHON}" -c "import sys, yaml; d = yaml.safe_load(open(sys.argv[1]))['data']; print(str((d.get('apply_chat_template_kwargs') or {}).get('enable_thinking', True)).lower())" "${CONFIG_FILE}")"
+GPUS="${GPUS:-1}"
+case "${GPUS}" in
+    [1-4]) GPU_ARGS="--gpus-per-node=h100:${GPUS} --cpus-per-task=$(( 16 * GPUS )) --mem=$(( 120 * GPUS ))G" ;;
+    *) echo "ERROR: GPUS must be 1-4, got '${GPUS}'" >&2; exit 1 ;;
+esac
 
 if [ -f "${MORALGYM_CKPT_ROOT}/${RUN_NAME}/latest_checkpointed_iteration.txt" ]; then
     echo "ERROR: ${MORALGYM_CKPT_ROOT}/${RUN_NAME} has checkpoints; SFT runs do not resume." >&2
@@ -63,7 +70,8 @@ echo "  model:   ${MODEL_ID}"
 echo "  dataset: configs/datasets/${DATASET_CONFIG}.yaml (seed ${SEED}) -> ${DATASET_DIR}"
 echo "  answers: ${GEN_STEPS} steps x 16 prompts x 16 = $(( GEN_STEPS * 256 ))"
 echo "  ckpts:   ${MORALGYM_CKPT_ROOT}/${RUN_NAME}"
-echo "  gpus:    1 H100 (${FIR_SBATCH_GPU_ARGS}), time ${TIME}, account ${ACCOUNT}"
+echo "  thinking: ${ENABLE_THINKING} (chat template)"
+echo "  gpus:    ${GPUS} H100 (${GPU_ARGS}), time ${TIME}, account ${ACCOUNT}"
 echo "  hydra:   ${EXTRA_ARGS:-<none>}"
 if [ -n "${DRY_RUN:-}" ]; then
     echo "DRY_RUN: stopping before dataset generation and sbatch."
@@ -78,6 +86,7 @@ PYTHONPATH="${REPO_ROOT}/src:${PYTHONPATH:-}" "${FIR_HOST_PYTHON}" -m moralgym_v
 OUTPUT_DIR="${HOME}/logs_verl/training"
 mkdir -p "${OUTPUT_DIR}"
 export REPO_ROOT CONFIG_NAME RUN_NAME EXTRA_ARGS OUTPUT_DIR MODEL_ID SEED GEN_STEPS DATASET_DIR
+export ENABLE_THINKING
 export MORALGYM_DIR="${MORALGYM_DIR:-${REPO_ROOT}}" SDPO_DIR="${SDPO_DIR:-${HOME}/SDPO}"
 export MORALGYM_CKPT_ROOT MORALGYM_STORE_ROOT="${MORALGYM_STORE_ROOT:-}"
 
@@ -87,7 +96,7 @@ sbatch \
     --account="${ACCOUNT}" \
     --nodes=1 --ntasks-per-node=1 \
     --time="${TIME}" \
-    ${FIR_SBATCH_GPU_ARGS} \
+    ${GPU_ARGS} \
     --output="${OUTPUT_DIR}/%j_${RUN_NAME}.log" \
     --error="${OUTPUT_DIR}/%j_${RUN_NAME}.err" \
     --export=ALL \

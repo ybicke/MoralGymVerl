@@ -83,6 +83,35 @@ from about 1,500 to 220-340 characters. Details in
 Side by side: `bash studies/sdpo_teacher/analyze.sh qwen3_8b` writes
 `eval_results/post_training/comparison/sdpo_teacher/qwen3_8b/{trajectory,claims}.md`.
 
+## 6. SFT baseline
+
+The study's simplest comparison: the base model with the text writes answers, and the student
+learns them by supervised learning without the text (design and code in `../sft/`, the 4B notes
+in `../qwen3_4b/README.md` section 5). Config `qwen3_8b_sft_pd_guided-reasoned_tft_200.yaml`.
+
+| Setting | Value |
+|---|---|
+| Teacher answers | the base 8B with the archived text, the 2,400 prompts of the SDPO runs' steps 1-150 in their order (seed 1), 16 answers each at temperature 1.0 = 38,400, unfiltered |
+| Chat template | `enable_thinking: false`, as the SDPO runs, for the answers and the student prompt |
+| Training | 150 steps x 256 answers, one pass; LoRA 32/64 all-linear, lr 1e-5, 10 warmup steps then constant; checkpoints every 10 steps |
+| GPUs | 2 H100 (micro-batch 4 per GPU) |
+
+```
+ACCOUNT=def-zhijing GPUS=2 GEN_STEPS=150 TIME=08:00:00 \
+    bash studies/sdpo_teacher/sft/submit.sh qwen3_8b trainer.total_training_steps=150
+```
+
+Loss check: `teacher_answers_summary.json` in the run dir gives `teacher_nll_per_token`, the
+teacher's loss on its own answers with the text; the step-1 SFT loss is the same answers'
+loss without it. The second should be clearly higher; about equal would point to a bug.
+
+Not tested before the full run: training on 2 GPUs and the template without thinking (a 4B
+smoke on 1 GPU passed, `../qwen3_4b/README.md`).
+
+| Run | Job | Status |
+|---|---|---|
+| `qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1` | – | not submitted |
+
 ## Not used: the current text
 
 Four configs on the current text were prepared and not run

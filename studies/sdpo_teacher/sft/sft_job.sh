@@ -5,7 +5,7 @@
 #   2. SFT (sft_train.py under torchrun, one process per GPU)
 # then stages the checkpoints out as train_job.sh does. Everything arrives in
 # the environment: REPO_ROOT CONFIG_NAME RUN_NAME EXTRA_ARGS OUTPUT_DIR MODEL_ID
-# SEED GEN_STEPS DATASET_DIR MORALGYM_DIR SDPO_DIR MORALGYM_CKPT_ROOT
+# SEED GEN_STEPS DATASET_DIR ENABLE_THINKING MORALGYM_DIR SDPO_DIR MORALGYM_CKPT_ROOT
 # MORALGYM_STORE_ROOT.
 set -uo pipefail
 . "${REPO_ROOT}/scripts/slurm/alliance/fir_env.sh" "${REPO_ROOT}"
@@ -35,7 +35,7 @@ else
     srun ${FIR_CONTAINER_EXEC} env PYTHONPATH="${MORALGYM_DIR}/src" \
         python "${STUDY_SFT}/gen_teacher_answers.py" \
             --model "${MODEL_ID}" --data-dir "${DATASET_DIR}" --out-dir "${ANSWERS}" \
-            --steps "${GEN_STEPS}" --seed "${SEED}"
+            --steps "${GEN_STEPS}" --seed "${SEED}" --enable-thinking "${ENABLE_THINKING:-true}"
     RC=$?
     echo "[gen] exit ${RC} after $(( $(date +%s) - t0 )) s"
     [ ${RC} -eq 0 ] || { kill "${MEM_PID}" 2>/dev/null; exit ${RC}; }

@@ -71,10 +71,14 @@ class TeacherAnswerDataset(Dataset):
         eot = tokenizer.eos_token_id  # <|im_end|> for Qwen3-Instruct-2507
         stop_ids = {eot} | set(_generation_eos_ids(tokenizer))
 
+        # As RLHFDataset builds the student prompt: data.apply_chat_template_kwargs
+        # (enable_thinking: false for Qwen3-8B), the same kwargs as the teacher answers.
+        template_kwargs = dict(config.get("apply_chat_template_kwargs") or {})
         prompt_ids = {}
         for p in df["prompt"].unique():
             text = tokenizer.apply_chat_template([{"role": "user", "content": p}],
-                                                 add_generation_prompt=True, tokenize=False)
+                                                 add_generation_prompt=True, tokenize=False,
+                                                 **template_kwargs)
             prompt_ids[p] = tokenizer(text, add_special_tokens=False)["input_ids"]
 
         self.items = []

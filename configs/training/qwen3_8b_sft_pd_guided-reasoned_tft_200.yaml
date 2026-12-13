@@ -1,0 +1,72 @@
+# SDPO teacher study, Qwen3-8B: SFT baseline (studies/sdpo_teacher/qwen3_8b/README.md).
+#
+# The base model with the archived 'guided_reasoned_v1' text (dataset
+# sdpo_pd_guided-reasoned_tft, the text of the 8B SDPO runs) writes the answers
+# (studies/sdpo_teacher/sft/gen_teacher_answers.py); the student learns them by
+# supervised learning, without the text in its prompt. Compared with the SDPO runs
+# qwen3_8b_sdpo_pd_guided-reasoned[-<setting>]_tft_200_seed1 over their steps 1-150.
+#
+# NOT a verl PPO config: read by studies/sdpo_teacher/sft/sft_train.py and
+# submitted with studies/sdpo_teacher/sft/submit.sh (see the 4B config,
+# qwen3_4b_sft_pd_guided-reasoned2_tft_150.yaml, for the full notes).
+#
+# Named _200 like the SDPO configs (study.env STEPS=200); the first leg, as
+# theirs, is 150 steps: GEN_STEPS=150 and trainer.total_training_steps=150 at
+# submit. With resuming off, going to 200 means a new run on 200 steps of answers.
+#
+# Matched to the 8B SDPO runs:
+#   data       2,400 prompts (150 steps x 16, SDPO's order at seed 1) x 16
+#              teacher answers = 38,400, unfiltered, one pass
+#   template   enable_thinking false (qwen3_8b_sdpo_pd_deon_tft_200), for the
+#              teacher answers and the student prompt alike
+#   LoRA       rank 32, alpha 64, all-linear; AdamW lr 1e-5, 10 warmup steps
+#   GPUs       2 H100 (GPUS=2): micro-batch 4 per GPU, 128 answers per GPU per step
+defaults:
+  - sft_trainer
+  - _self_
+
+data:
+  train_batch_size: 256
+  micro_batch_size_per_gpu: 4
+  # train_files / val_files are set by sft_job.sh (per-run scratch dir).
+  # Prompt (~600 tokens) + at most 2048 answer tokens + end of turn. The
+  # dataset refuses longer samples at start-up.
+  max_length: 3072
+  apply_chat_template_kwargs:
+    enable_thinking: false
+
+model:
+  partial_pretrain: Qwen/Qwen3-8B
+  strategy: fsdp2
+  lora_rank: 32
+  lora_alpha: 64
+  target_modules: all-linear
+  enable_gradient_checkpointing: true
+  fsdp_config:
+    model_dtype: fp32
+
+optim:
+  lr: 1.0e-5
+  betas: [0.9, 0.999]
+  weight_decay: 0.01
+  clip_grad: 1.0
+  # sft_train.py replaces the stock cosine schedule with warmup + constant.
+  lr_warmup_steps: 10
+
+trainer:
+  project_name: MoralGymVerl-${oc.env:USER}
+  total_epochs: 1
+  total_training_steps: 200
+  save_freq: 10
+  test_freq: -1            # validation runs once, after the last step
+  seed: 1
+  logger: [console, wandb]
+  # Checkpoints hold optimizer state, dataloader position and the adapter;
+  # the frozen base model shards are not saved (as the SDPO runs).
+  checkpoint:
+    save_contents: [optimizer, extra]
+  max_ckpt_to_keep: null
+  # A restart would not restore the adapter (no model shards), so resuming is
+  # off; sft_job.sh refuses a run dir that already has checkpoints.
+  resume_mode: disable
+  n_gpus_per_node: 2   # set by sft_job.sh from the GPUs it gets
