@@ -2,8 +2,9 @@
 # SDPO — Qwen3.5-4B. Same recipe as qwen3_4b_sdpo_pd_deon-repair-gen_tft_150
 # (_base_sdpo_pd, lr 1e-5), on the newer model.
 #
-# Needs the NGC 26.11 image (vLLM 0.33, transformers 5) and an SDPO checkout
-# with the vLLM 0.33 fixes; ~/SDPO and the old image cannot load Qwen3.5.
+# Needs the NGC 26.11 image (vLLM 0.33, transformers 5) and the SDPO checkout
+# with the extra patch set (patches/sdpo/README.md); ~/SDPO and the old image
+# cannot load Qwen3.5.
 # Overrides against the Qwen3-4B config:
 #   - enable_thinking false: Qwen3.5 thinks unless the kwarg is false (as in
 #     configs/eval/harness/qwen35_4b/classic.yaml).
@@ -30,12 +31,10 @@
 #   - VERL_TEXT_ONLY=1 at submit: verl otherwise treats the checkpoint as a
 #     vision model because it ships a vision processor (smoke 28994387).
 #
-# Smoke (Rorqual, 1 H100):
-#   VERL_TEXT_ONLY=1 GPUS=1 TIME=00:15:00 SDPO_DIR=$HOME/sdpo_ngc2611_test \
-#   MORALGYM_SIF=$SCRATCH/containers/moralgym-verl-ngc2611.sif \
-#   bash scripts/slurm/alliance/train_verl.sh \
-#       qwen35_4b_sdpo_pd_deon-repair-gen_tft_150 qwen35_4b_sdpo_pd_deon-repair-gen_tft_smoke \
-#       trainer.total_training_steps=2
+# Submit (Rorqual, 1 H100; a 2-step smoke ran clean as job 29212849):
+#   VERL_TEXT_ONLY=1 SEED=1 GPUS=1 SDPO_DIR=$HOME/SDPO-ngc2611 \
+#   MORALGYM_SIF=$SCRATCH/containers/moralgym-verl-ngc2611-fla.sif \
+#   bash scripts/slurm/alliance/train_verl.sh qwen35_4b_sdpo_pd_deon-repair-gen_tft_150
 # =============================================================================
 defaults:
   - _base_sdpo_pd
