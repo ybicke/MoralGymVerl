@@ -173,13 +173,19 @@ adapter in `global_step_2/actor/lora_adapter/`, and that adapter through one eva
 (`CHECKPOINT=/abs/path/to/lora_adapter`). Also compare the first 16 prompts of
 `sft_train.parquet` with step 1 of an SDPO run's `rollouts/` (same prompts expected).
 
-Estimates: answers about 25 min (smoke: 512 in 20 s), SFT about 1 min per step padded to 3,072 tokens,
-so about 3 h in total (SFT step time not yet measured).
+Estimates: answers about 25 min (smoke: 512 in 20 s), SFT 77-91 s per step (smoke),
+so about 4 h in total; an 8 h limit leaves room.
+
+Loss check: the step-1 SFT loss (1.84 on the smoke) is the base model's loss on the teacher
+answers given the plain prompt. `teacher_answers_summary.json` gives `teacher_nll_per_token`,
+the same answers' loss under the teacher prompt. Well below 1.84 means the context accounts for
+the gap; about equal would point to a bug, so cancel.
 
 | Run | Job | Status |
 |---|---|---|
 | smoke | 29211253 | failed 2026-12-12 at SFT start-up (the stock trainer imports `qwen_vl_utils`, absent from the container; stubbed in `sft_train.py`). Answers fine: 512 + 256 in 36 s, 1 cut at 2048 tokens, median 397 tokens |
 | smoke | 29215396 | failed 2026-12-12 at the first batch (pin-memory thread of the data loader, torch/torchdata mismatch in the container), hung until cancelled after 11 min; loaders rebuilt without pin_memory |
+| smoke | 29217131 | passed 2026-12-12 (5 min 43 s): 2 steps at 77-91 s, train loss 1.84 / 1.82, val loss 1.95, adapter (r 32, alpha 64, 504 tensors) in `global_step_2/actor/lora_adapter/`; host memory peak 26 GB. Eval of the adapter not yet run |
 | `qwen3_4b_sft_pd_guided-reasoned2_tft_150_seed1` | – | not submitted |
 
 ## 6. Checkpoint evals

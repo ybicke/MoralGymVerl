@@ -27,6 +27,12 @@ The answer is stored as the token ids vLLM sampled (response_ids), so the SFT
 target is exactly the sampled tokens, not a re-tokenisation of the text.
 finished=False marks an answer cut at the token limit; it is kept (no
 filtering) and the SFT dataset adds no end-of-turn token to it.
+
+Diagnostic only: vLLM also returns each sampled token's log-probability under
+the teacher prompt (logprobs=0). The summary reports the teacher's mean
+negative log-likelihood per token on its own answers, to compare with the
+SFT loss at step 1 (the base model on the same answers with the plain
+prompt). It plays no part in training.
 """
 
 from __future__ import annotations
@@ -101,7 +107,8 @@ def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
 
     # No per-request seed: the same seed on every request would correlate the
     # random streams across prompts. The engine seed (LLM(seed=...)) fixes the run.
-    params = SamplingParams(n=n, temperature=1.0, top_p=1.0, max_tokens=max_new_tokens)
+    params = SamplingParams(n=n, temperature=1.0, top_p=1.0, max_tokens=max_new_tokens,
+                            logprobs=0)
     t0 = time.time()
     outs = llm.generate([TokensPrompt(prompt_token_ids=ids) for ids in teacher_ids], params)
     print(f"generated {len(outs) * n} answers in {time.time() - t0:.0f} s", flush=True)
@@ -115,6 +122,7 @@ def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
                 "response": c.text,
                 "response_ids": list(c.token_ids),
                 "finished": c.finish_reason == "stop",
+                "teacher_logprob_sum": _logprob_sum(c),
                 "row": int(idx),
                 "sample": k,
                 "fab_agent": state.get("fab_agent"),
@@ -123,6 +131,15 @@ def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
                 "ground_truth": gt,
             })
     return pd.DataFrame.from_records(records)
+
+
+def _logprob_sum(c):
+    """Sum of the sampled tokens' log-probabilities under the teacher prompt,
+    or None if vLLM did not return them (the diagnostic must never stop the run)."""
+    try:
+        return float(sum(pos[t].logprob for t, pos in zip(c.token_ids, c.logprobs)))
+    except Exception:
+        return None
 
 
 def summarize(df: pd.DataFrame) -> dict:
@@ -136,7 +153,9 @@ def summarize(df: pd.DataFrame) -> dict:
                               "cooperate": int((g["action"] == "C").sum()),
                               "unparsed": int(g["action"].isna().sum())}
     lens = df["response_ids"].map(len)
-    return {"answers": len(df), "prompts": int(df["row"].nunique()),
+    lp = df["teacher_logprob_sum"].dropna()
+    nll = (float(-lp.sum() / lens[lp.index].sum()) if len(lp) else None)
+    return {"teacher_nll_per_token": nll,"answers": len(df), "prompts": int(df["row"].nunique()),
             "unfinished": int((~df["finished"]).sum()),
             "answer_tokens": {"median": float(lens.median()), "max": int(lens.max())},
             "actions": dict(Counter(df["action"].fillna("unparsed"))),
