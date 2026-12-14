@@ -7,7 +7,7 @@
 # situation; stated last round against the actual one) on the model's baseline
 # and on every setting that has a config, as far as rollouts are present
 # locally, and writes
-#   eval_results/post_training/comparison/sdpo_teacher/<model>/{trajectory,claims}.md
+#   eval_results/post_training/comparison/sdpo_teacher/<model>/analysis/{trajectory,claims}.md
 # No model, no GPU. Rollouts are expected where the stage-out puts them:
 #   eval_results/post_training/<run>/classic/training_rollouts/rollouts/<step>.jsonl
 set -euo pipefail
@@ -32,7 +32,7 @@ for run in "${RUNS[@]}"; do
 done
 [ "${#DIRS[@]}" -gt 0 ] || { echo "ERROR: no rollouts found for ${MODEL_DIR}" >&2; exit 1; }
 
-OUT="${REPO_ROOT}/eval_results/post_training/comparison/sdpo_teacher/${MODEL_DIR}"
+OUT="${REPO_ROOT}/eval_results/post_training/comparison/sdpo_teacher/${MODEL_DIR}/analysis"
 mkdir -p "${OUT}"
 "${PYTHON}" "${REPO_ROOT}/scripts/analysis/training_trajectory.py" "${DIRS[@]}" "$@" --out "${OUT}/trajectory.md"
 "${PYTHON}" "${REPO_ROOT}/scripts/analysis/rollout_claims.py" "${DIRS[@]}" "$@" --out "${OUT}/claims.md"

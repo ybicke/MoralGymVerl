@@ -125,7 +125,7 @@ transfer eval at a few steps, as a check of transfer over training.
 - Per run: `eval_results/post_training/<run>_seed1/classic/training_rollouts/` (rollouts staged
   out from the cluster).
 - Side by side: `bash studies/sdpo_teacher/analyze.sh qwen3_4b` writes
-  `eval_results/post_training/comparison/sdpo_teacher/qwen3_4b/{trajectory,claims}.md`.
+  `eval_results/post_training/comparison/sdpo_teacher/qwen3_4b/analysis/{trajectory,claims}.md`.
 
 ## 5. SFT baseline
 

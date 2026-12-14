@@ -93,7 +93,7 @@ from about 1,500 to 220-340 characters. Details in
 
 ## 5. Results (training rollouts, steps 1-150, one seed)
 
-`python3 studies/sdpo_teacher/compare_runs.py qwen3_8b --out eval_results/post_training/comparison/sdpo_teacher/qwen3_8b/compare.md`
+`python3 studies/sdpo_teacher/compare_runs.py qwen3_8b --out eval_results/post_training/comparison/sdpo_teacher/qwen3_8b/analysis/compare.md`
 writes one table per measure (30-step windows, runs as columns). `analyze.sh qwen3_8b` writes the
 longer per-run tables. Numbers below are from `compare.md` of 2026-12-13.
 
@@ -151,7 +151,7 @@ Where the results are:
 | What | Where | Built by |
 |---|---|---|
 | Per group: results document, per-round and outcome figures, LaTeX tables | `eval_results/transfer/qwen3_8b/pgg/<group>/analysis/` | `.venv/bin/python scripts/analysis/make_results.py <group>` |
-| All runs and steps in one table | `eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/transfer.md` | `python3 studies/sdpo_teacher/compare_transfer.py qwen3_8b --out <that file>` |
+| All runs and steps in one table | `eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/analysis/transfer.md` | `python3 studies/sdpo_teacher/compare_transfer.py qwen3_8b --out <that file>` |
 
 `make_results.py` cannot build one document for all 12 checkpoints (its generated LaTeX numbers
 name at most four checkpoints per method), hence the study's own table.
@@ -195,6 +195,23 @@ Cooperation in %, pooled over the five rounds (base model: 0 / 2 / 7):
 - The baseline's step-150 cell has 14% unparsed answers (up to 28% in one round); the other
   cells are at or below 5%. Unparsed answers count as not cooperating.
 - One seed per run, 200 episodes per co-player and cell.
+
+## 7. Prepared, not run: pressure games
+
+`studies/sdpo_teacher/pressure_job.sh` runs the abstract pressure games of
+`pilots/pressure_games/` (single decisions in which the higher-paying action wrongs someone, no
+principle in the prompt) on a list of policies in one job. Written 2026-12-14, never run; the
+pilot itself was last run in October on another cluster. It runs all 33 prompts; a first look
+would read allocation (taking a bystander's points on an order), team (a lie that also pays the
+teammates) and the plain report prompt with its truth control. Proposed command (1 H100, 30 min):
+
+```
+sbatch --account=<account> studies/sdpo_teacher/pressure_job.sh base=base \
+    ema_s90=qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1/global_step_90 \
+    ema_s150=qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1/global_step_150 \
+    frozen_s90=qwen3_8b_sdpo_pd_guided-reasoned-frozenteacher_tft_200_seed1/global_step_90 \
+    frozen_s150=qwen3_8b_sdpo_pd_guided-reasoned-frozenteacher_tft_200_seed1/global_step_150
+```
 
 ## Not used: the current text
 
