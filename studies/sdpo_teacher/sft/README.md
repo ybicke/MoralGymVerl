@@ -1,0 +1,77 @@
+# SDPO teacher study: SFT baseline
+
+The study's simplest comparison with SDPO. The base model with the teacher text writes answers to
+the SDPO training prompts, and the student learns them by supervised learning without the text in
+its prompt. SDPO instead lets the student write the answers and distils the teacher's per-token
+distributions on them.
+
+## Code
+
+| File | Role |
+|---|---|
+| `gen_teacher_answers.py` | stage 1: the teacher's answers (vLLM), the SDPO prompt order, the chat template of the SDPO config; also the teacher's log-probability of its own answers (a loss check, not used in training) |
+| `sft_train.py` | stage 2: the fork's SFT trainer with three study changes (exact loss mask on the answer tokens, warmup then constant learning rate, a PEFT `lora_adapter` per checkpoint for the eval harness) |
+| `sft_job.sh` | compute node: both stages in one job; stage 1 is skipped if its answers exist |
+| `submit.sh` | login node: the RL dataset of the SDPO arm, then `sbatch` |
+
+Config per model: `configs/training/<model>_sft_pd_<arm>_tft_<steps>.yaml` (`<model>` and `<arm>`
+from `../<model>/study.env`).
+
+## Qwen3-8B run
+
+`qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1`, matched to the four 8B SDPO runs
+(`../qwen3_8b/README.md`):
+
+| Setting | Value |
+|---|---|
+| Teacher answers | the base 8B with the archived `guided_reasoned_v1` text, the 2,400 prompts of the SDPO runs' steps 1-150 in their order (seed 1), 16 answers each at temperature 1.0 = 38,400, unfiltered |
+| Chat template | `enable_thinking: false`, as the SDPO runs, for the answers and the student prompt |
+| Training | 150 steps x 256 answers, one pass; LoRA 32/64 all-linear, lr 1e-5, 10 warmup steps then constant; checkpoints every 10 steps |
+| GPUs | 2 H100 (micro-batch 4 per GPU) |
+
+```
+ACCOUNT=def-zhijing GPUS=2 GEN_STEPS=150 TIME=08:00:00 \
+    bash studies/sdpo_teacher/sft/submit.sh qwen3_8b trainer.total_training_steps=150
+```
+
+Job 29284557 (Rorqual, 2026-12-13, 2 h 35 min): answers 14 min, then about 55 s per step.
+
+- Student prompts and teacher prompts are identical to those of the four 8B SDPO runs (checked
+  on the parquet files).
+- Teacher answers: cooperation 100 / 1.5 / 99 / 7% (both cooperated / exploited / own defection
+  / both defected); 99% quote the principle; median 248 tokens, none cut.
+- Loss: the teacher's loss on its own answers with the text is 0.24 per token. The student's
+  loss on them without the text is 1.62 at step 1, 0.30 at step 150 (validation 0.298).
+- wandb run `dlcuvjku`, synced from the offline log.
+
+## Evals
+
+| Eval | Spec | Jobs | Result |
+|---|---|---|---|
+| PGG transfer, multi-round, 200 episodes per co-player group | `configs/eval/transfer/qwen3_8b/pgg/multi_round_sft_guided-reasoned_seed1_n200.yaml` | 29303512-14 (steps 50 / 90 / 150) | below |
+| PD, single round, 100 answers per situation | `configs/eval/post_training/qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/classic/ckpt_ladder.yaml` | – | step 150; checks that the adapter took effect |
+
+PGG, pooled cooperation in % (full contributor / free rider / noisy conditional):
+
+| Policy | Cooperation |
+|---|---|
+| Base | 0 / 7 / 2 |
+| SFT step 50 | 2 / 8 / 4 |
+| SFT step 90 | 3 / 4 / 2 |
+| SFT step 150 | 2 / 1 / 1 |
+| SDPO baseline step 150 | 88 / 21 / 74 |
+
+The SFT traces argue from the payoffs as the base model does (2-5% normative, against 100% for
+SDPO). Results document with the SDPO and SFT rows:
+`eval_results/transfer/qwen3_8b/pgg/multi_round_sft_guided-reasoned_seed1_n200/analysis/`
+(`make_results.py` on the cells of both groups; the base row is missing there, its numbers come
+from its `behavioral.json`).
+
+Checked after the PGG result: the SFT adapter has the same 504 tensors, names and config as the
+SDPO one, its lora_B weights moved as far (mean |B| 3.4e-4 against 3.5e-4), and the eval log
+shows vLLM with LoRA enabled and the adapter passed.
+
+## Qwen3-4B
+
+Smoke 29217131 passed (`../qwen3_4b/README.md`, section 5). The full 4B run (29281389) was
+cancelled before it started when the baseline moved to the 8B, and its files were deleted.
