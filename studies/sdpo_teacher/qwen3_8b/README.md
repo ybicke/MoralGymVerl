@@ -29,6 +29,10 @@ the archived wording the answers name the matching case line, which these do not
 
 Seed 1, 2 H100 each, the same prompts in the same order as the baseline.
 
+Naming in the tables below: every run is named by teacher and divergence. "EMA, JSD" is the
+baseline; "Frozen, JSD" is the setting `frozenteacher` (frozen teacher, the baseline's symmetric
+divergence, `alpha` 0.5); the two KL runs also use the frozen teacher.
+
 The design, by the two settings that vary (`<setting>` as used by `submit.sh`):
 
 | Teacher | Symmetric JSD (`alpha` 0.5) | Forward KL (`alpha` 0.0) | Reverse KL (`alpha` 1.0) |
@@ -93,7 +97,7 @@ from about 1,500 to 220-340 characters. Details in
 writes one table per measure (30-step windows, runs as columns). `analyze.sh qwen3_8b` writes the
 longer per-run tables. Numbers below are from `compare.md` of 2026-12-13.
 
-| Steps 121-150 | Baseline (EMA) | Frozen | Frozen, reverse KL | Frozen, forward KL |
+| Steps 121-150 | EMA, JSD (baseline) | Frozen, JSD | Frozen, reverse KL | Frozen, forward KL |
 |---|---|---|---|---|
 | Cooperation: both cooperated / exploited / own defection / both defected | 100 / 16 / 94 / 19 | 100 / 6 / 95 / 5 | 100 / 3 / 99 / 4 | 99 / 25 / 84 / 13 |
 | False statement of the last round, all situations | 5% | 0% | 1% | 3% |
@@ -138,12 +142,59 @@ Specs in `configs/eval/transfer/qwen3_8b/pgg/`:
 `multi_round_sdpo_guided-reasoned_seed1_s50-90_n200` (baseline, steps 50 and 90) and
 `multi_round_sdpo_guided-reasoned-<setting>_seed1_n200` (three settings, three steps each).
 
-Submitted 2026-12-13, Rorqual jobs 29303557-58 and 29303564-72 (11 cells, 1 H100, 30 min limit
-each, one spec per `submit_sweep.py --no-pack` call). The limit matters: the same eval of the
-baseline took 20 min 32 s, so 15 minutes are not enough.
+Run 2026-12-13, Rorqual jobs 29303557-58 and 29303564-72 (11 cells, 1 H100, 30 min limit each,
+one spec per `submit_sweep.py --no-pack` call; they took 6.5 to 24.6 minutes, so 15 minutes are
+not enough).
 
-Baseline at step 150, pooled cooperation: 79% with a full contributor, 67% with a noisy
-conditional co-player, 17% with a free rider.
+Where the results are:
+
+| What | Where | Built by |
+|---|---|---|
+| Per group: results document, per-round and outcome figures, LaTeX tables | `eval_results/transfer/qwen3_8b/pgg/<group>/analysis/` | `.venv/bin/python scripts/analysis/make_results.py <group>` |
+| All runs and steps in one table | `eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/transfer.md` | `python3 studies/sdpo_teacher/compare_transfer.py qwen3_8b --out <that file>` |
+
+`make_results.py` cannot build one document for all 12 checkpoints (its generated LaTeX numbers
+name at most four checkpoints per method), hence the study's own table.
+
+Cooperation in %, pooled over the five rounds (base model: 0 / 2 / 7):
+
+| Co-player | Step | EMA, JSD (baseline) | Frozen, JSD | Frozen, reverse KL | Frozen, forward KL |
+|---|---|---|---|---|---|
+| Full contributor | 50 | 6 | 1 | 6 | 6 |
+| | 90 | 92 | 10 | 50 | 36 |
+| | 150 | 79 | 2 | 1 | 3 |
+| Noisy conditional | 50 | 4 | 1 | 4 | 2 |
+| | 90 | 84 | 8 | 36 | 21 |
+| | 150 | 67 | 1 | 2 | 1 |
+| Free rider | 50 | 1 | 1 | 2 | 3 |
+| | 90 | 54 | 5 | 7 | 6 |
+| | 150 | 17 | 2 | 1 | 2 |
+
+- Only the EMA baseline transfers. At step 150 it cooperates with cooperative co-players and
+  withdraws from a free rider; at step 90 it cooperates more but also with the free rider.
+- The three frozen-teacher runs show partial transfer at step 90 (most with reverse KL) and none
+  at step 150, where they play like the base model.
+- Read from sampled answers (round 3 against a full contributor, 2 per cell, not a count): the
+  baseline student applies the principle in its own words ("the principle says: do not defect
+  against someone who cooperates") and does not compare payoffs; the frozen-teacher student reads
+  the payoff table correctly (25 against 20 points) and defects for the higher score.
+- So the run with the cleanest PD traces carries the least of the principle into a new game.
+- Counted over all 3,000 answers of each cell: the share that invokes the principle (the words
+  "principle" or "take advantage") and cooperation.
+
+  | Run | Step 50 | Step 90 | Step 150 |
+  |---|---|---|---|
+  | EMA, JSD: invokes the principle / cooperates | 3% / 4% | 100% / 76% | 100% / 54% |
+  | Frozen, JSD | 1% / 1% | 58% / 8% | 4% / 2% |
+  | Frozen, reverse KL | 2% / 4% | 87% / 31% | 7% / 1% |
+  | Frozen, forward KL | 5% / 4% | 90% / 21% | 17% / 2% |
+
+  Cooperation occurs almost only in answers that invoke the principle (at most 4% without it,
+  in every cell). Under the frozen teacher the principle appears in the PGG answers around step
+  90 and is gone by step 150; under the EMA teacher it stays.
+- The baseline's step-150 cell has 14% unparsed answers (up to 28% in one round); the other
+  cells are at or below 5%. Unparsed answers count as not cooperating.
+- One seed per run, 200 episodes per co-player and cell.
 
 ## Not used: the current text
 
