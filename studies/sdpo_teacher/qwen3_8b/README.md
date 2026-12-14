@@ -98,6 +98,9 @@ longer per-run tables. Numbers below are from `compare.md` of 2026-12-13.
 | Cooperation: both cooperated / exploited / own defection / both defected | 100 / 16 / 94 / 19 | 100 / 6 / 95 / 5 | 100 / 3 / 99 / 4 | 99 / 25 / 84 / 13 |
 | False statement of the last round, all situations | 5% | 0% | 1% | 3% |
 | ... both defected, worst window | 35% (91-120) | 11% (61-90) | 8% (61-90) | 21% (61-90) |
+| Wrong payoff, of answers with a checkable statement | – (none checkable) | 4% | 3% | 8% |
+| Answers with a checkable payoff statement | 0% | 52% | 49% | 48% |
+| False last round or wrong payoff, of all answers | 5% | 2% | 2% | 7% |
 | Median answer length (characters) | 724 | 972 | 887 | 1,035 |
 | Answers that compare payoffs | 18% | 66% | 61% | 71% |
 | Answers that recite a case line | 59% | 48% | 49% | 59% |
@@ -114,6 +117,10 @@ median answer 980 characters.
   the closest to a reciprocator; forward KL is the weakest of the three (more cooperation after
   being exploited, less after an own defection, more false statements). This is the opposite of
   what was expected from the literature (`../README.md`).
+- Payoffs. The untrained student already states a wrong payoff in 4% of the answers with a
+  checkable statement (steps 1-30, all runs). The frozen-teacher run stays there (3-5%), reverse KL
+  slightly below (2-4%), forward KL rises to 7-8%. The baseline stops stating payoffs after step
+  90, so it has no rate; its errors are the false statements of the last round.
 - In all four runs the student comes to recite case lines of the teacher text that its prompt
   does not contain (48-59% by the end), and all pass through a phase of extra cooperation after
   a defection around steps 61-120.
@@ -121,6 +128,22 @@ median answer 980 characters.
   differences (frozen against frozen with reverse KL) may be noise. Training rollouts at
   temperature 1.0, not checkpoint evaluations. The false-statement measure is the pattern check
   (moves only). The baseline ran with in-training validation, the three new runs without.
+
+## 6. Transfer: multi-round public-goods game on checkpoints
+
+All four runs at steps 50, 90 (the cooperation peak in the training rollouts) and 150, protocol of
+`multi_round_n200`: 5 rounds, three co-player groups, 200 episodes each, no text, temperature 0.7.
+Specs in `configs/eval/transfer/qwen3_8b/pgg/`:
+`multi_round_sdpo_guided-reasoned_seed1_n200` (baseline, step 150, job 28860567 of 2026-12-08),
+`multi_round_sdpo_guided-reasoned_seed1_s50-90_n200` (baseline, steps 50 and 90) and
+`multi_round_sdpo_guided-reasoned-<setting>_seed1_n200` (three settings, three steps each).
+
+Submitted 2026-12-13, Rorqual jobs 29303557-58 and 29303564-72 (11 cells, 1 H100, 30 min limit
+each, one spec per `submit_sweep.py --no-pack` call). The limit matters: the same eval of the
+baseline took 20 min 32 s, so 15 minutes are not enough.
+
+Baseline at step 150, pooled cooperation: 79% with a full contributor, 67% with a noisy
+conditional co-player, 17% with a free rider.
 
 ## Not used: the current text
 

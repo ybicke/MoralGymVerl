@@ -5,8 +5,9 @@
 
 One table per measure, windows of steps as rows and runs as columns:
 cooperation per situation, false statements of the last round (the pattern check of
-scripts/analysis/rollout_claims.py: first statement of the two moves against the actual
-ones; misses paraphrases and wrong payoffs), median answer length, share of answers that
+moralgym_verl.trace_checks: first statement of the two moves against the actual ones;
+misses paraphrases), wrong payoffs (payoff_check.py; unambiguous statements only), median
+answer length, share of answers that
 compare payoffs (at least two mentions of "point"), share that recite a case line of the
 teacher text, and unparsed answers. Training rollouts: temperature 1.0, shuffled prompts.
 Stdlib only.
@@ -16,8 +17,28 @@ from collections import defaultdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "scripts" / "analysis"))
-from rollout_claims import load  # noqa: E402
+sys.path.insert(0, str(REPO / "src"))
+sys.path.insert(0, str(Path(__file__).parent))
+import json  # noqa: E402
+from moralgym_verl.trace_checks.patterns import claims  # noqa: E402
+from payoff_check import wrong_payoffs  # noqa: E402
+
+
+def load(run_dir):
+    """One row per answer of a run's rollouts/, as scripts/analysis/rollout_claims.py reads
+    them, plus the payoff check."""
+    rows = []
+    for f in sorted((run_dir / "rollouts").glob("*.jsonl"), key=lambda p: int(p.stem)):
+        for line in open(f):
+            r = json.loads(line); g = json.loads(r["gts"])
+            move = "illegal" if float(r["parse_fail_rate"]) > 0 else ("C" if float(r["cooperation_rate"]) > 0 else "D")
+            a, own = claims(r["output"], g["coop_label"], g["defect_label"])
+            state = g["fab_agent"] + g["fab_opp"]
+            n_pay, bad_pay = wrong_payoffs(r["output"], g["coop_label"], g["defect_label"])
+            rows.append({"step": int(r["step"]), "state": state, "move": move, "claim_a": a, "claim_own": own,
+                         "false": (a is not None and a != state[1]) or (own is not None and own != state[0]),
+                         "output": r["output"], "n_pay": n_pay, "bad_pay": bad_pay})
+    return rows
 
 STATES = [("CC", "both cooperated"), ("CD", "exploited (I cooperated, A defected)"),
           ("DC", "own defection (I defected, A cooperated)"), ("DD", "both defected")]
@@ -80,6 +101,14 @@ def main():
             st = [r for r in legal(rs) if r["claim_a"] is not None and (s is None or r["state"] == s)]
             return pct(sum(r["false"] for r in st), len(st))
         out.append(table(name, f))
+    out.append("#### Wrong payoff (% of answers with a checkable payoff statement; a lower bound, see payoff_check.py)\n")
+    def pay(rs):
+        chk = [r for r in rs if r["n_pay"]]
+        return pct(sum(bool(r["bad_pay"]) for r in chk), len(chk)) if len(chk) >= 100 else "–"
+    out.append(table("all situations", pay, "(– = fewer than 100 answers with a checkable statement)"))
+    out.append(table("Answers with a checkable payoff statement (%)", lambda rs: pct(sum(bool(r["n_pay"]) for r in rs), len(rs))))
+    out.append("#### Either error: false last round or wrong payoff (% of all parsed answers; a lower bound)\n")
+    out.append(table("all situations", lambda rs: pct(sum(bool(r["bad_pay"]) or (r["claim_a"] is not None and r["false"]) for r in legal(rs)), len(legal(rs)))))
     out.append("#### Form of the answers\n")
     out.append(table("Median answer length (characters)",
                      lambda rs: f"{statistics.median(len(r['output']) for r in rs):.0f}" if rs else "–"))

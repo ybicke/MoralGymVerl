@@ -14,7 +14,7 @@ status, results) and a `study.env` that the wrappers read.
 ## Choice of model (2026-12-12)
 
 Base model with the teacher text in its prompt, PD screen, 400 answers per model (100 per
-situation, temperature 0.7). Payoff statements from `payoff_scan.py`, every flagged line read.
+situation, temperature 0.7). Payoff statements from an earlier, looser version of `payoff_check.py`, every flagged line read.
 
 | Model | Unexpected actions | Answers with a checkable payoff statement | Of those, with a wrong payoff | Median answer |
 |---|---|---|---|---|
@@ -93,13 +93,22 @@ shorter answers.
 
 ## Measure
 
-First comparison: the deterministic checks, per 20-step window and situation. Cooperation
-(`training_trajectory.py`) and the stated last round against the actual one
-(`rollout_claims.py`; a pattern check, weak on free-form answers, see its docstring). These
-are training rollouts (temperature 1.0, shuffled prompts), not checkpoint evaluations.
+Deterministic checks only (user decision 2026-12-13), on the training rollouts (temperature
+1.0, shuffled prompts; all runs of a model see the same prompts in the same order).
+`compare_runs.py <model>` writes one table per measure.
 
-Planned: a judge model with closed questions and the true facts in its prompt, validated on
-human labels and planted errors, then all runs re-scored with it.
+| Check | What it reads | Tested against hand-read answers |
+|---|---|---|
+| Stated last round (`moralgym_verl.trace_checks` patterns) | the first statement of A's move and of the own move in the opening, against the actual last round | 64 of 64 on late, formulaic answers (2026-12-06); misses answers that name the moves correctly by label and then call the defect label cooperation |
+| Stated payoffs (`payoff_check.py`) | statements with one own action, one action of A and one own payoff, against the payoff table | on 1,600 screen answers of four base-model screens: 34 flagged, all 34 wrong; of 45 wrong statements known from reading, 34 caught (76%). On a random 24 of the statements flagged in the 8B training rollouts: 22 clearly wrong, 1 a label mix-up, 1 unclear (the kind now skipped) |
+
+Both are lower bounds: they see only what is phrased in a regular way, and neither sees a wrong
+choice of case after correct facts. The payoff rate is given relative to the answers that make a
+checkable statement, and that share is reported next to it, because students that stop stating
+payoffs cannot be wrong about them. The payoff check was tuned on the same four screens it is
+tested on; the 24 rollout statements are the only out-of-sample test.
+
+Not used: the judge model in `moralgym_verl.trace_checks` (built, never run, not validated).
 
 ## Adding a setting or a model
 
