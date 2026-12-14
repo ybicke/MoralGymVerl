@@ -152,6 +152,7 @@ Where the results are:
 |---|---|---|
 | Per group: results document, per-round and outcome figures, LaTeX tables | `eval_results/transfer/qwen3_8b/pgg/<group>/analysis/` | `.venv/bin/python scripts/analysis/make_results.py <group>` |
 | All runs and steps in one table | `eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/analysis/transfer.md` | `python3 studies/sdpo_teacher/compare_transfer.py qwen3_8b --out <that file>` |
+| Two overview figures: cooperation over training steps, and round by round at steps 90 and 150 (with SFT, the base model, and the base model with the general deontological principle in its prompt) | `eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/analysis/figures/transfer_pgg_by_step.{png,pdf}`, `transfer_pgg_by_round.{png,pdf}` | `.venv/bin/python studies/sdpo_teacher/plot_transfer.py` |
 
 `make_results.py` cannot build one document for all 12 checkpoints (its generated LaTeX numbers
 name at most four checkpoints per method), hence the study's own table.
