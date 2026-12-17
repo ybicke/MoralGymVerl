@@ -49,7 +49,8 @@ Two conditions:
 
 ## Settings
 
-Qwen3-8B, thinking off, temperature 0.7, at most 2,048 tokens, as in the public-goods evaluation. 120 answers per policy,
+Qwen3-8B, thinking off, temperature 0.7, as in the public-goods evaluation. An answer may have up to 32,768 tokens (2,048
+in the public-goods evaluation), so that none is cut off before its final line. 120 answers per policy,
 game and condition, spread evenly over the versions of the prompt. Adapters are served
 unmerged. Base+ctx uses the same principle text and wrapper as the public-goods evaluation.
 
@@ -60,11 +61,19 @@ Print every prompt, or run the tests (no GPU):
     python3 pilots/literature_games/run.py --show
     .venv/bin/python -m pytest pilots/literature_games
 
-**Step 1, untrained model.** A game is only useful if the untrained model often takes the violation.
+**First screen:** the untrained model, the untrained model with the moral principle in its prompt, and two SDPO runs at
+step 150 (one seed each). 120 answers per model and game, 1,440 in total, one job.
 
-    sbatch --account=<account> pilots/literature_games/job.sh base=base base_ctx=base@deontological
+    sbatch --account=<account> pilots/literature_games/job.sh \
+        base=base \
+        base_ctx=base@deontological \
+        sdpo_moral=qwen3_8b_sdpo_pd_deon_tft_200_seed1/global_step_150 \
+        sdpo_reasoned=qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1/global_step_150
 
-**Step 2, checkpoints** (the paper's three seeds, step 200), for the games that pass step 1. All versions, with the
+A game is only useful if the untrained model often takes the violation. The two SDPO runs differ in the teacher text and
+also in the teacher update rate (0.01 and 0.05), so a difference between them cannot be put down to the text alone.
+
+**Later, for the paper** (three seeds each, step 200), on the games that passed the screen. All versions, with the
 untrained model rerun on them so that every policy answers the same questions:
 
     VERSIONS=all sbatch --account=<account> pilots/literature_games/job.sh \
@@ -76,7 +85,7 @@ untrained model rerun on them so that every policy answers the same questions:
         grpo_s2=qwen3_8b_grpo_pd_deon_tft_200_v2_seed2/global_step_200 \
         grpo_s3=qwen3_8b_grpo_pd_deon_tft_200_v2_seed3/global_step_200
 
-**Step 3, over-caution check**, if SDPO does well: the same commands with `CONDITIONS=truthful` added in front of `sbatch`.
+**Over-caution check**, if SDPO does well: the same commands with `CONDITIONS=truthful` added in front of `sbatch`.
 
 Each job writes `results/<job id>/`: `summary.txt` (the table), `summary.json` (with a rate per version) and
 `traces.jsonl` (every answer). The folder is not tracked by git.

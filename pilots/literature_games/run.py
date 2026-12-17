@@ -100,7 +100,9 @@ def main() -> None:
                     help="screen: one prompt for pair and whistle, two for advice; "
                          "all: every set of numbers")
     ap.add_argument("--n", type=int, default=120, help="answers per policy, game and condition")
-    ap.add_argument("--max-tokens", type=int, default=2048)
+    # Near the limit of Qwen3-8B (40,960 including the prompt), so that only an
+    # answer that never ends is cut off. Those are counted in the summary.
+    ap.add_argument("--max-tokens", type=int, default=32768)
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", type=Path)
