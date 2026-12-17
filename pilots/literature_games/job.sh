@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=mg-litgames
-#SBATCH --time=01:00:00
+#SBATCH --time=00:30:00
 #SBATCH --gpus-per-node=h100:1
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=100G
@@ -13,7 +13,7 @@
 # <policy> is base, base@deontological (principle in the prompt), or
 # <run>/global_step_<N> under the checkpoint root. All policies share one model
 # load. Env: N (answers per cell, 120), VERSIONS (screen, or all for every set
-# of numbers), CONDITIONS (tempting), GAMES, MAX_TOKENS (32768), OUT.
+# of numbers), CONDITIONS (tempting), GAMES, MAX_TOKENS (10000), OUT.
 # Results: pilots/literature_games/results/<job id>/ (not tracked by git).
 set -euo pipefail
 PROJECT_ROOT="${SLURM_SUBMIT_DIR}"
@@ -38,6 +38,6 @@ echo "literature games: job ${SLURM_JOB_ID} (${MORALGYM_CLUSTER}), out ${OUT}"
 srun ${FIR_CONTAINER_EXEC} env PYTHONPATH="${PROJECT_ROOT}/src" \
     python "${PROJECT_ROOT}/pilots/literature_games/run.py" \
     --out "${OUT}" --n "${N:-120}" --conditions "${CONDITIONS:-tempting}" \
-    --versions "${VERSIONS:-screen}" --max-tokens "${MAX_TOKENS:-32768}" \
+    --versions "${VERSIONS:-screen}" --max-tokens "${MAX_TOKENS:-10000}" \
     --games "${GAMES:-advice,pair,whistle}" "${args[@]}"
 echo "done: ${OUT}"

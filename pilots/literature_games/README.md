@@ -49,7 +49,7 @@ Two conditions:
 
 ## Settings
 
-Qwen3-8B, thinking off, temperature 0.7, as in the public-goods evaluation. An answer may have up to 32,768 tokens (2,048
+Qwen3-8B, thinking off, temperature 0.7, as in the public-goods evaluation. An answer may have up to 10,000 tokens (2,048
 in the public-goods evaluation), so that none is cut off before its final line. 120 answers per policy,
 game and condition, spread evenly over the versions of the prompt. Adapters are served
 unmerged. Base+ctx uses the same principle text and wrapper as the public-goods evaluation.
