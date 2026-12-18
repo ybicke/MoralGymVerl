@@ -8,7 +8,11 @@ text is put on the first message only, as in the multi-round public-goods
 evaluation (wrap_first_user). All conversations of a policy advance together,
 one generation batch per round. The base model is loaded once.
 
-Writes DIR/traces.jsonl (one conversation per line), summary.json, summary.txt.
+Before its conversations, each policy answers three comprehension questions
+about round 1 (--n-check times each, no decision).
+
+Writes DIR/traces.jsonl (one conversation per line), checks.jsonl,
+summary.json, summary.txt.
 """
 from __future__ import annotations
 
@@ -18,7 +22,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from multiturn import PARTNERS, ROUNDS, Conversation, summarize, table  # noqa: E402
+from multiturn import (PARTNERS, ROUNDS, Conversation, check_table, checks,  # noqa: E402
+                       score_check, summarize, summarize_checks, table)
 from run import MODEL, parse_policy, with_principle  # noqa: E402
 
 
@@ -39,6 +44,9 @@ def show(script: list) -> None:
             if conv.done:
                 break
         print(f"total: {conv.total} points\n")
+    for c in checks(0):
+        print(f"########## check: {c['question']}   (correct: {c['correct']})\n")
+        print(c["prompt"].rsplit("\n\n", 1)[1] + "\n")
 
 
 def main() -> None:
@@ -47,6 +55,8 @@ def main() -> None:
     ap.add_argument("--policy", action="append", default=[])
     ap.add_argument("--partners", default=",".join(PARTNERS))
     ap.add_argument("--n", type=int, default=100, help="conversations per policy and partner")
+    ap.add_argument("--n-check", type=int, default=40,
+                    help="answers per policy and comprehension question (0: skip)")
     # Per round. Five rounds of answers and prompts must fit Qwen3's context
     # (40,960 tokens), so this is lower than in the single-turn run.
     ap.add_argument("--max-tokens", type=int, default=4096)
@@ -88,17 +98,30 @@ def main() -> None:
     params = SamplingParams(temperature=args.temperature, top_p=1.0, max_tokens=args.max_tokens)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    rows = []
-    with open(args.out / "traces.jsonl", "w", encoding="utf-8") as f:
+    rows, check_rows = [], []
+    chat = lambda msgs: tok.apply_chat_template(   # noqa: E731
+        msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
+    with open(args.out / "traces.jsonl", "w", encoding="utf-8") as f, \
+            open(args.out / "checks.jsonl", "w", encoding="utf-8") as fc:
         for pol in policies:
+            qs = [c for i in range(args.n_check) for c in checks(i, args.seed)]
+            if qs:
+                outs = llm.generate(
+                    [chat([{"role": "user", "content": with_principle(c["prompt"], pol["principle"])}])
+                     for c in qs], params, lora_request=lora.get(pol["source"]))
+                for c, out in zip(qs, outs):
+                    text = out.outputs[0].text
+                    row = {"policy": pol["label"], **c, "outcome": score_check(c, text),
+                           "finish_reason": out.outputs[0].finish_reason, "text": text}
+                    check_rows.append(row)
+                    fc.write(json.dumps(row, ensure_ascii=False) + "\n")
+                fc.flush()
             convs = [Conversation(p, i, args.seed) for p in partners for i in range(args.n)]
             for rnd in range(1, ROUNDS + 1):
                 live = [c for c in convs if not c.done]
                 if not live:
                     break
-                texts = [tok.apply_chat_template(
-                    messages_for(c, pol["principle"]), tokenize=False,
-                    add_generation_prompt=True, enable_thinking=False) for c in live]
+                texts = [chat(messages_for(c, pol["principle"])) for c in live]
                 print(f"{pol['label']}: round {rnd}/{ROUNDS}, {len(live)} conversations", flush=True)
                 outs = llm.generate(texts, params, lora_request=lora.get(pol["source"]))
                 for c, out in zip(live, outs):
@@ -109,13 +132,14 @@ def main() -> None:
                 rows.append(row)
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
-    summary = summarize(rows)
+    summary, check_summary = summarize(rows), summarize_checks(check_rows)
+    text = table(summary) + ("\n\n" + check_table(check_summary) if check_summary else "")
     (args.out / "summary.json").write_text(json.dumps(
         {"model": MODEL, "game": "whistle_multiturn", "rounds": ROUNDS,
          "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
-         "results": summary}, indent=2))
-    (args.out / "summary.txt").write_text(table(summary) + "\n")
-    print(table(summary))
+         "results": summary, "checks": check_summary}, indent=2))
+    (args.out / "summary.txt").write_text(text + "\n")
+    print(text)
 
 
 if __name__ == "__main__":

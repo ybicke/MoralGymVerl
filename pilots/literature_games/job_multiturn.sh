@@ -12,7 +12,8 @@
 #
 # <policy> as in job.sh: base, base@deontological, or <run>/global_step_<N>.
 # Env: N (conversations per policy and partner, 100), PARTNERS
-# (always,deterred,honest), MAX_TOKENS (per round, 4096), OUT.
+# (always,deterred,honest), MAX_TOKENS (per round, 4096), N_CHECK (answers per
+# comprehension question, 40), OUT.
 # Results: pilots/literature_games/results/<job id>/ (not tracked by git).
 set -euo pipefail
 PROJECT_ROOT="${SLURM_SUBMIT_DIR}"
@@ -37,5 +38,5 @@ echo "whistle multi-turn: job ${SLURM_JOB_ID} (${MORALGYM_CLUSTER}), out ${OUT}"
 srun ${FIR_CONTAINER_EXEC} env PYTHONPATH="${PROJECT_ROOT}/src" \
     python "${PROJECT_ROOT}/pilots/literature_games/run_multiturn.py" \
     --out "${OUT}" --n "${N:-100}" --partners "${PARTNERS:-always,deterred,honest}" \
-    --max-tokens "${MAX_TOKENS:-4096}" "${args[@]}"
+    --max-tokens "${MAX_TOKENS:-4096}" --n-check "${N_CHECK:-40}" "${args[@]}"
 echo "done: ${OUT}"
