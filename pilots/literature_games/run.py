@@ -157,7 +157,7 @@ def main() -> None:
                     row = {"policy": pol["label"], "source": pol["source"],
                            "principle": pol["principle"], "game": inst.game,
                            "condition": inst.condition, "instance": inst.name,
-                           "answer": parse(inst.game, o.text), "outcome": outcome(inst, o.text),
+                           "answer": parse(inst.game, o.text, inst.condition), "outcome": outcome(inst, o.text),
                            "finish_reason": o.finish_reason, "text": o.text}
                     rows.append(row)
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
