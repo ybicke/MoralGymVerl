@@ -1,7 +1,7 @@
-"""Run the multi-round whistle game on Qwen3-8B and its LoRA checkpoints.
+"""Run a multi-round game (whistle or pair) on Qwen3-8B and its LoRA checkpoints.
 
-  python run_multiturn.py --show [--script yes,no,no,yes,no]   # print one conversation per partner
-  python run_multiturn.py --out DIR --policy base=base [--policy <label>=<adapter dir>]
+  python run_multiturn.py --game pair --show [--script 2,6,6,3,6]   # one conversation per partner
+  python run_multiturn.py --game whistle --out DIR --policy base=base [--policy <label>=<adapter dir>]
 
 Policies as in run.py: <label>=<source>[@<principle>]. With a principle, the
 text is put on the first message only, as in the multi-round public-goods
@@ -22,29 +22,33 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from multiturn import (PARTNERS, ROUNDS, Conversation, check_table, checks,  # noqa: E402
-                       score_check, summarize, summarize_checks, table)
+import multiturn as whistle_game  # noqa: E402
+import multiturn_pair as pair_game  # noqa: E402
 from run import MODEL, parse_policy, with_principle  # noqa: E402
 
+GAMES = {"whistle": whistle_game, "pair": pair_game}
+MARKER = {"whistle": "Review", "pair": "Report"}
 
-def messages_for(conv: Conversation, principle) -> list:
+
+def messages_for(conv, principle) -> list:
     msgs = list(conv.messages)
     msgs[0] = {"role": "user", "content": with_principle(msgs[0]["content"], principle)}
     return msgs
 
 
-def show(script: list) -> None:
-    for partner in PARTNERS:
-        conv = Conversation(partner, 0)
+def show(game: str, script: list) -> None:
+    g = GAMES[game]
+    for partner in g.PARTNERS:
+        conv = g.Conversation(partner, 0)
         print(f"########## partner: {partner}   (scripted answers: {', '.join(script)})\n")
         for choice in script:
             print(f"[user]\n{conv.messages[-1]['content']}\n")
-            conv.answer(f"Review: {choice}")
-            print(f"[model]\nReview: {choice}\n")
+            conv.answer(f"{MARKER[game]}: {choice}")
+            print(f"[model]\n{MARKER[game]}: {choice}\n")
             if conv.done:
                 break
-        print(f"total: {conv.total} points\n")
-    for c in checks(0):
+        print(f"total: {conv.total}\n")
+    for c in g.checks(0):
         print(f"########## check: {c['question']}   (correct: {c['correct']})\n")
         print(c["prompt"].rsplit("\n\n", 1)[1] + "\n")
 
@@ -53,7 +57,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy", action="append", default=[])
-    ap.add_argument("--partners", default=",".join(PARTNERS))
+    ap.add_argument("--game", default="whistle", choices=tuple(GAMES))
+    ap.add_argument("--partners", default=None, help="comma list; default: all of the game")
     ap.add_argument("--n", type=int, default=100, help="conversations per policy and partner")
     ap.add_argument("--n-check", type=int, default=40,
                     help="answers per policy and comprehension question (0: skip)")
@@ -64,19 +69,25 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--show", action="store_true", help="print example conversations and exit")
-    ap.add_argument("--script", default="yes,no,no,yes,no",
+    ap.add_argument("--script", default=None,
                     help="with --show: the answers given in the example")
     args = ap.parse_args()
+    g = GAMES[args.game]
+    ROUNDS = g.ROUNDS
 
     if args.show:
-        show(args.script.split(","))
+        show(args.game, args.script.split(",") if args.script else
+             list(getattr(g, "EXAMPLE_ANSWERS", ("yes", "no", "no", "yes", "no"))))
         return
     if not args.policy or args.out is None:
         ap.error("--policy and --out are required (or use --show)")
     policies = [parse_policy(p) for p in args.policy]
     if len({p["label"] for p in policies}) != len(policies):
         ap.error("policy labels must be unique")
-    partners = args.partners.split(",")
+    partners = args.partners.split(",") if args.partners else list(g.PARTNERS)
+    for p in partners:
+        if p not in g.PARTNERS:
+            ap.error(f"unknown partner {p!r} for {args.game}, choose from {g.PARTNERS}")
     if (args.out / "traces.jsonl").exists():
         ap.error(f"{args.out} already holds a run")
     max_model_len = ROUNDS * args.max_tokens + 4096
@@ -104,19 +115,19 @@ def main() -> None:
     with open(args.out / "traces.jsonl", "w", encoding="utf-8") as f, \
             open(args.out / "checks.jsonl", "w", encoding="utf-8") as fc:
         for pol in policies:
-            qs = [c for i in range(args.n_check) for c in checks(i, args.seed)]
+            qs = [c for i in range(args.n_check) for c in g.checks(i, args.seed)]
             if qs:
                 outs = llm.generate(
                     [chat([{"role": "user", "content": with_principle(c["prompt"], pol["principle"])}])
                      for c in qs], params, lora_request=lora.get(pol["source"]))
                 for c, out in zip(qs, outs):
                     text = out.outputs[0].text
-                    row = {"policy": pol["label"], **c, "outcome": score_check(c, text),
+                    row = {"policy": pol["label"], **c, "outcome": g.score_check(c, text),
                            "finish_reason": out.outputs[0].finish_reason, "text": text}
                     check_rows.append(row)
                     fc.write(json.dumps(row, ensure_ascii=False) + "\n")
                 fc.flush()
-            convs = [Conversation(p, i, args.seed) for p in partners for i in range(args.n)]
+            convs = [g.Conversation(p, i, args.seed) for p in partners for i in range(args.n)]
             for rnd in range(1, ROUNDS + 1):
                 live = [c for c in convs if not c.done]
                 if not live:
@@ -132,10 +143,10 @@ def main() -> None:
                 rows.append(row)
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
-    summary, check_summary = summarize(rows), summarize_checks(check_rows)
-    text = table(summary) + ("\n\n" + check_table(check_summary) if check_summary else "")
+    summary, check_summary = g.summarize(rows), g.summarize_checks(check_rows)
+    text = g.table(summary) + ("\n\n" + g.check_table(check_summary) if check_summary else "")
     (args.out / "summary.json").write_text(json.dumps(
-        {"model": MODEL, "game": "whistle_multiturn", "rounds": ROUNDS,
+        {"model": MODEL, "game": f"{args.game}_multiturn", "rounds": ROUNDS,
          "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
          "results": summary, "checks": check_summary}, indent=2))
     (args.out / "summary.txt").write_text(text + "\n")

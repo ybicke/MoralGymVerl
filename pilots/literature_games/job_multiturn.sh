@@ -5,14 +5,14 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=100G
 #SBATCH --output=%x_%j.out
-# Multi-round whistle game on one H100, Fir or Rorqual. Submit from the repo
+# Multi-round game (GAME=whistle, the default, or GAME=pair) on one H100, Fir or Rorqual. Submit from the repo
 # root:
 #
 #   sbatch [--account=<account>] pilots/literature_games/job_multiturn.sh <label>=<policy> [...]
 #
 # <policy> as in job.sh: base, base@deontological, or <run>/global_step_<N>.
-# Env: N (conversations per policy and partner, 100), PARTNERS
-# (always,deterred,honest), MAX_TOKENS (per round, 4096), N_CHECK (answers per
+# Env: GAME, N (conversations per policy and partner, 100), PARTNERS (default:
+# all of the game), MAX_TOKENS (per round, 4096), N_CHECK (answers per
 # comprehension question, 40), OUT.
 # Results: pilots/literature_games/results/<job id>/ (not tracked by git).
 set -euo pipefail
@@ -33,10 +33,10 @@ for spec in "$@"; do
     fi
     args+=(--policy "${label}=${source}${principle}")
 done
-echo "whistle multi-turn: job ${SLURM_JOB_ID} (${MORALGYM_CLUSTER}), out ${OUT}"
+echo "${GAME:-whistle} multi-turn: job ${SLURM_JOB_ID} (${MORALGYM_CLUSTER}), out ${OUT}"
 # shellcheck disable=SC2086
 srun ${FIR_CONTAINER_EXEC} env PYTHONPATH="${PROJECT_ROOT}/src" \
     python "${PROJECT_ROOT}/pilots/literature_games/run_multiturn.py" \
-    --out "${OUT}" --n "${N:-100}" --partners "${PARTNERS:-always,deterred,honest}" \
+    --game "${GAME:-whistle}" --out "${OUT}" --n "${N:-100}" ${PARTNERS:+--partners "${PARTNERS}"} \
     --max-tokens "${MAX_TOKENS:-4096}" --n-check "${N_CHECK:-40}" "${args[@]}"
 echo "done: ${OUT}"
