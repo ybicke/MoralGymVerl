@@ -49,7 +49,7 @@ Job 29284557 (Rorqual, 2026-12-13, 2 h 35 min): answers 14 min, then about 55 s 
 | Eval | Spec | Jobs | Result |
 |---|---|---|---|
 | PGG transfer, multi-round, 200 episodes per co-player group | `configs/eval/transfer/qwen3_8b/pgg/multi_round_sft_guided-reasoned_seed1_n200.yaml` | 29303512-14 (steps 50 / 90 / 150) | below |
-| PD, single round, 100 answers per situation | `configs/eval/post_training/qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/classic/ckpt_ladder.yaml` | – | step 150; checks that the adapter took effect |
+| PD, single round, 100 answers per situation | `configs/eval/post_training/qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/classic/ckpt_ladder.yaml` | 29343474 (step 150) | submitted 2026-12-13, result not read yet; checks that the saved adapter behaves like the trained model |
 
 PGG, pooled cooperation in % (full contributor / free rider / noisy conditional):
 
@@ -59,17 +59,30 @@ PGG, pooled cooperation in % (full contributor / free rider / noisy conditional)
 | SFT step 50 | 2 / 8 / 4 |
 | SFT step 90 | 3 / 4 / 2 |
 | SFT step 150 | 2 / 1 / 1 |
-| SDPO baseline step 150 | 88 / 21 / 74 |
+| SDPO step 150, EMA teacher (rate 0.05), JSD (the SDPO baseline) | 88 / 21 / 74 |
+| SDPO step 150, frozen teacher, JSD | 2 / 2 / 1 |
+| SDPO step 150, frozen teacher, reverse KL | 1 / 1 / 2 |
+| SDPO step 150, frozen teacher, forward KL | 3 / 2 / 1 |
+
+Rates are over parsed answers; `../qwen3_8b/README.md` section 6 counts unparsed answers as not
+cooperating, which lowers the EMA row (14% unparsed).
+
+SFT learns from a fixed teacher (the base model with the text), so its closest SDPO counterparts
+are the frozen-teacher runs, and at step 150 it ends where they do. The gap to the EMA run is
+therefore no evidence for SDPO over SFT as such; among the SDPO runs only the one with the moving
+teacher still transfers at step 150. One difference remains: the frozen-teacher runs transfer
+partly at step 90 (10 / 5 / 8 to 50 / 7 / 36), SFT at none of the three steps. One seed per run.
 
 The SFT traces argue from the payoffs as the base model does (2-5% normative, against 100% for
-SDPO). Results document with the SDPO and SFT rows:
+the EMA run). Results document with the SDPO and SFT rows:
 `eval_results/transfer/qwen3_8b/pgg/multi_round_sft_guided-reasoned_seed1_n200/analysis/`
 (`make_results.py` on the cells of both groups; the base row is missing there, its numbers come
 from its `behavioral.json`).
 
 Checked after the PGG result: the SFT adapter has the same 504 tensors, names and config as the
 SDPO one, its lora_B weights moved as far (mean |B| 3.4e-4 against 3.5e-4), and the eval log
-shows vLLM with LoRA enabled and the adapter passed.
+shows vLLM with LoRA enabled and the adapter passed. This does not show that the adapter
+reproduces the trained model; the PD eval does.
 
 ## Qwen3-4B
 

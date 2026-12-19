@@ -1,0 +1,26 @@
+% Requires \usepackage{booktabs} in the preamble.
+\begin{table}[t]
+\centering
+\caption{Per policy and opponent, over that cell's episodes. open = P(C) in round 1, the state training never showed. final = P(C) in round 5. mutual coop = share of episodes whose LAST round is jointly cooperative (agent C and the opponent/majority of co-players C) -- the absorption readout.}
+\label{tab:mr-outcomes}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Policy & opponent & open & final & mutual coop & episodes \\
+\midrule
+SDPO guided-reasoned s150 & `full_contributor` & 39 & 92 & 92 & 200 \\
+ & `free_rider` & 42 & 8 & 0 & 200 \\
+ & `noisy_conditional` & 39 & 73 & 62 & 200 \\
+SFT guided-reasoned s50 & `full_contributor` & 2 & 2 & 2 & 200 \\
+ & `free_rider` & 2 & 7 & 0 & 200 \\
+ & `noisy_conditional` & 4 & 6 & 2 & 200 \\
+SFT guided-reasoned s90 & `full_contributor` & 0 & 4 & 4 & 200 \\
+ & `free_rider` & 2 & 2 & 0 & 200 \\
+ & `noisy_conditional` & 2 & 3 & 2 & 200 \\
+SFT guided-reasoned s150 & `full_contributor` & 2 & 2 & 2 & 200 \\
+ & `free_rider` & 0 & 0 & 0 & 200 \\
+ & `noisy_conditional` & 2 & 2 & 0 & 200 \\
+\bottomrule
+\end{tabular}
+\end{table}

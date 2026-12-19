@@ -19,7 +19,8 @@ Three changes to the stock trainer, none in the fork itself:
    (response_ids from gen_teacher_answers.py) plus end-of-turn when the answer
    finished, and the prompt is fully masked. The student prompt is built as
    SDPO's RLHFDataset builds it (one user message, chat template with
-   add_generation_prompt, no extra kwargs).
+   add_generation_prompt, and data.apply_chat_template_kwargs, which sets
+   enable_thinking: false for Qwen3-8B).
 2. Learning rate. The stock trainer offers only cosine and WSD, both decaying.
    The SDPO runs use lr_warmup_steps then a constant rate; the same schedule is
    built here from optim.lr_warmup_steps.
