@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=100G
 #SBATCH --output=%x_%j.out
-# Multi-round game (GAME=whistle, the default, or GAME=pair) on one H100, Fir or Rorqual. Submit from the repo
+# Multi-round game (GAME=whistle, the default, pair or whistle_own) on one H100, Fir or Rorqual. Submit from the repo
 # root:
 #
 #   sbatch [--account=<account>] pilots/literature_games/job_multiturn.sh <label>=<policy> [...]

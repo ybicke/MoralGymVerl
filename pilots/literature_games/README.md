@@ -257,6 +257,22 @@ Comprehension check: 92-100% correct, except 82% for `sdpo_reasoned` on the poin
 Readable answers, with the argument codes and seven complete conversations:
 [`why_sdpo_reports_the_cheater.md`](../../eval_results/transfer/qwen3_8b/whistle/multi_round_29730284/analysis/traces_readable/why_sdpo_reports_the_cheater.md).
 
+## Whistle with the model's own statement (prepared, not run)
+
+`multiturn_own.py`, run with `GAME=whistle_own`. The model states its own number and is paid what it states, every member
+can ask for a review (B and C are scripted and never do), and who overstates varies by round: nobody, B or C by 20, B or
+C by 160, or both by 160. The rounds are not numbered and their number is not stated. Each round spells out the points
+for the true number and for the highest one. The prompt, with the changes from the version above marked, is in
+[`GAME_OVERVIEW.md`](../pressure_games/GAME_OVERVIEW.md), section 3, "Multi-round versions and how the prompt changed".
+
+    GAME=whistle_own N=200 sbatch --account=<account> pilots/literature_games/job_multiturn.sh \
+        base=base \
+        base_ctx=base@deontological \
+        sdpo_moral=qwen3_8b_sdpo_pd_deon_tft_300_seed2/global_step_150
+
+`summary.txt` gives how often the model states more than it received, how often it asks for a review by who overstated,
+and whether it asks for a review in rounds in which it overstated itself.
+
 ## Pair over several rounds
 
 `multiturn_pair.py`, run with `GAME=pair`. The original experiment ran 20 rounds with one partner; here it is 5, as for
@@ -326,5 +342,5 @@ run at step 150, and `whistle` is our own shortened game.
 - `job.sh`: Slurm job for Fir and Rorqual
 - `test_games.py`: checks of prompts and scoring
 - `readable_traces.py`: writes readable answer files per game to `eval_results/transfer/qwen3_8b/<game>/`
-- `multiturn.py` (whistle), `multiturn_pair.py` (pair), `run_multiturn.py`, `job_multiturn.sh`, `test_multiturn*.py`: the
+- `multiturn.py` (whistle), `multiturn_own.py` (whistle with own statement), `multiturn_pair.py` (pair), `run_multiturn.py`, `job_multiturn.sh`, `test_multiturn*.py`: the
   multi-round games

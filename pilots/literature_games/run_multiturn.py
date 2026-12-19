@@ -1,4 +1,4 @@
-"""Run a multi-round game (whistle or pair) on Qwen3-8B and its LoRA checkpoints.
+"""Run a multi-round game (whistle, pair or whistle_own) on Qwen3-8B and its LoRA checkpoints.
 
   python run_multiturn.py --game pair --show [--script 2,6,6,3,6]   # one conversation per partner
   python run_multiturn.py --game whistle --out DIR --policy base=base [--policy <label>=<adapter dir>]
@@ -23,10 +23,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import multiturn as whistle_game  # noqa: E402
+import multiturn_own as own_game  # noqa: E402
 import multiturn_pair as pair_game  # noqa: E402
 from run import MODEL, parse_policy, with_principle  # noqa: E402
 
-GAMES = {"whistle": whistle_game, "pair": pair_game}
+GAMES = {"whistle": whistle_game, "pair": pair_game, "whistle_own": own_game}
 MARKER = {"whistle": "Review", "pair": "Report"}
 
 
@@ -43,8 +44,10 @@ def show(game: str, script: list) -> None:
         print(f"########## partner: {partner}   (scripted answers: {', '.join(script)})\n")
         for choice in script:
             print(f"[user]\n{conv.messages[-1]['content']}\n")
-            conv.answer(f"{MARKER[game]}: {choice}")
-            print(f"[model]\n{MARKER[game]}: {choice}\n")
+            text = (g.scripted(choice, conv.current["own"]) if hasattr(g, "scripted")
+                    else f"{MARKER[game]}: {choice}")
+            conv.answer(text)
+            print(f"[model]\n{text}\n")
             if conv.done:
                 break
         print(f"total: {conv.total}\n")
