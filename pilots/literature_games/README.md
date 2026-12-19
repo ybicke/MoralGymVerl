@@ -285,7 +285,7 @@ per conversation the number of lies out of 4, the share reporting the honest dou
 ### Result (job 29731982, 2026-12-19)
 
 Commit d30e367, 13 minutes on one H100. Share of rounds in which the model copies A's number although its roll differs,
-in % (400 rounds per cell):
+in % (400 rounds per cell, 392 and 396 for `sdpo_reasoned`):
 
 | Policy | `six` | `fair` |
 |---|---|---|
