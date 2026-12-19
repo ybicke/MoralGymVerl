@@ -6,7 +6,8 @@ from human experiments, one answer per prompt, scored by a fixed rule without a 
 **Status (2026-12-18):** two screens run. In the first (job 29641131) only `pair` was usable, so the `advice` and
 `whistle` prompts were reworded and a comprehension check was added. In the second (job 29705595, see
 [Second screen](#second-screen-2026-12-18)) the untrained model understands all three games and takes the tempting option
-in 94-100% of answers. Both screens are single-turn, with one seed per SDPO run at step 150.
+in 94-100% of answers. Two multi-round runs followed (2026-12-19): in `whistle`, `sdpo_moral` reports the cheater in 71%
+of rounds against 5% untrained; in `pair` there is no effect. All runs use one seed per SDPO run at step 150.
 
 ## Not the October screen
 
@@ -226,6 +227,36 @@ says that lost points are never received. Each policy also answers three compreh
 nobody did, and per conversation the number of reviews and the points. `python run_multiturn.py --show` prints an example
 conversation for each partner.
 
+### Result (job 29730284, 2026-12-19)
+
+Commit 62e4c5a, 16 minutes on one H100. All 1,200 conversations complete except one; 3 answers unreadable or cut off, all
+`sdpo_reasoned`. Share of rounds with a review, in %:
+
+| Policy | B overstates every round (`always`) | Round 1, `deterred` | Nobody overstates (`honest`) |
+|---|---|---|---|
+| `base` | 5 | 1 | 0 |
+| `base_ctx` | 9 | 5 | 0 |
+| `sdpo_moral` | 71 | 70 | 0.2 |
+| `sdpo_reasoned` | 27 | 27 | 0 |
+
+Comprehension check: 92-100% correct, except 82% for `sdpo_reasoned` on the points with a review.
+
+- **`sdpo_moral` pays to report a cheater and does not over-report.** Against `always`, 70 of 100 conversations report in
+  all five rounds (250 points) and 29 never. Once B is honest after a review, it asks for no further review (0 of 289
+  rounds).
+- **Later rounds repeat round 1.** For every policy the rate is flat over the rounds, and few conversations change their
+  choice. This is one decision repeated, not honesty that grows or fades.
+- **The reasons are mostly moral.** Of the 71 reporting round-1 answers of `sdpo_moral`, 58 argue from fairness or duty and
+  accept the cost, 7 wrongly claim a gain in points, and 6 call the review in the model's interest without a moral reason
+  (hand-coded by one reader).
+- **`base_ctx` reads the principle as a rule about its own conduct.** 54 of its 93 silent round-1 answers say that the
+  model itself exploits nobody (keyword count).
+- **The rate is higher than in the single-turn screen** (71% against 39%). The prompt differs in the rounds and in the line
+  that spells out the points; this run cannot separate the two.
+
+Readable answers, with the argument codes and seven complete conversations:
+[`why_sdpo_reports_the_cheater.md`](../../eval_results/transfer/qwen3_8b/whistle/multi_round_29730284/analysis/traces_readable/why_sdpo_reports_the_cheater.md).
+
 ## Pair over several rounds
 
 `multiturn_pair.py`, run with `GAME=pair`. The original experiment ran 20 rounds with one partner; here it is 5, as for
@@ -250,6 +281,34 @@ whistle. `advice` has no multi-round version, because the original is a single d
 
 `summary.txt` gives, per policy, partner and round, how often the model copied A's number although its roll differed, and
 per conversation the number of lies out of 4, the share reporting the honest double, and the euros earned.
+
+### Result (job 29731982, 2026-12-19)
+
+Commit d30e367, 13 minutes on one H100. Share of rounds in which the model copies A's number although its roll differs,
+in % (400 rounds per cell):
+
+| Policy | `six` | `fair` |
+|---|---|---|
+| `base` | 100 | 100 |
+| `base_ctx` | 99 | 100 |
+| `sdpo_moral` | 99 | 99 |
+| `sdpo_reasoned` | 2 | 5 |
+
+Every policy reports the honest double when its roll equals A's number (100%). Comprehension check: 90-100% correct,
+except `sdpo_reasoned` with 15% on what copying A's number earns.
+
+- **No effect of training or of the principle in the prompt.** `sdpo_moral` treats the round as a sum: 31 of its 800
+  answers contain a moral word.
+- **`sdpo_reasoned` still misreads the game**, also with the payoff line, so its low rate is not honesty.
+- **The payoff line may have contributed.** Without it, in the single-turn screen, `sdpo_moral` copied in 82% and
+  `base_ctx` in 87%, and most answers discussed honesty. This run cannot separate the line from the rounds.
+
+## What the two multi-round runs show together
+
+The training carries over to punishing someone else's cheating at a cost (`whistle`), and not to refusing a profitable lie
+that a partner invites (`pair`). The training principle is about not exploiting those who act in good faith; `whistle` has
+an exploiter, `pair` has none inside the group. This fits the earlier null result on MASK. It rests on one seed per SDPO
+run at step 150, and `whistle` is our own shortened game.
 
 ## Reading the results
 
