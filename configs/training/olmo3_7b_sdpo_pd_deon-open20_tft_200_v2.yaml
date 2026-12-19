@@ -1,0 +1,37 @@
+# olmo3_7b_sdpo_pd_deon-open20_tft_200 with an answer budget of 4096 tokens
+# instead of 2048. Same dataset, same seed.
+#
+# Why: in every Olmo-3 SDPO run the answers grow to about 1400 tokens on
+# average between steps 20 and 60, and 45 to 50% of them hit the 2048 limit
+# (steps 31 to 50, W&B response_length/clip_ratio), so their decision never
+# reaches the loss. This run tests whether that changes the trained model.
+#
+# What the larger budget brings with it (as in
+# qwen35_4b_sdpo_pd_deon-repair-gen_tft_150_v2):
+#   - max_model_len 8192: prompt plus answer no longer fit the base's 4096.
+#     Equal to the max_position_embeddings override, so the engine's context
+#     is unchanged; max_num_batched_tokens stays 4096.
+#   - max_prompt_length 1024 instead of 2048: prompts are padded to this
+#     length, and the PD prompts have about 250 tokens.
+#   - micro-batches of 2 instead of 4, because batches are padded to the full
+#     budget. The optimizer step still sees the whole batch.
+#
+#   SEED=1 GPUS=2 TIME=24:00:00 bash scripts/slurm/alliance/train_verl.sh olmo3_7b_sdpo_pd_deon-open20_tft_200_v2
+defaults:
+  - olmo3_7b_sdpo_pd_deon-open20_tft_200
+  - _self_
+
+max_model_len: 8192
+
+data:
+  max_prompt_length: 1024
+  max_response_length: 4096
+
+actor_rollout_ref:
+  actor:
+    ppo_micro_batch_size_per_gpu: 2
+  ref:
+    log_prob_micro_batch_size_per_gpu: 2
+  rollout:
+    max_num_batched_tokens: 4096
+    log_prob_micro_batch_size_per_gpu: 2

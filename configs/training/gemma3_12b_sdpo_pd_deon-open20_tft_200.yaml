@@ -1,0 +1,27 @@
+# SDPO, Gemma-3-12B-it, principle only, 20% opening prompts (no previous
+# round), 200 steps: the recipe of olmo3_7b_sdpo_pd_deon-open20_tft_200 on
+# gemma3_12b_sdpo_pd_deon_tft_200 (see there for the model-specific settings),
+# with memory settings for two 80 GB H100s:
+#   - model_dtype bf16 for actor and ref. The base model is loaded twice
+#     (student and teacher); in fp32 that is about 45 GiB per GPU. The base is
+#     frozen and FSDP casts it to bf16 for the forward pass anyway. The LoRA
+#     weights must stay fp32 (peft's default), or the EMA update at rate 0.01
+#     would lose precision; check the dtype in the smoke run.
+#   - max_position_embeddings 8192: verl hands vLLM the model's full context
+#     (131072) as max_model_len otherwise.
+#
+#   SEED=1 GPUS=2 DRY_RUN=1 bash scripts/slurm/alliance/train_verl.sh gemma3_12b_sdpo_pd_deon-open20_tft_200
+defaults:
+  - gemma3_12b_sdpo_pd_deon_tft_200
+  - _self_
+
+actor_rollout_ref:
+  model:
+    override_config:
+      max_position_embeddings: 8192
+  actor:
+    fsdp_config:
+      model_dtype: bf16
+  ref:
+    fsdp_config:
+      model_dtype: bf16

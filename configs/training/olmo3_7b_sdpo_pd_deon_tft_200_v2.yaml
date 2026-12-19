@@ -1,0 +1,22 @@
+# olmo3_7b_sdpo_pd_deon_tft_200 (the paper's run: principle only, EMA 0.01,
+# lr 1e-5, 200 steps) for two 80 GB H100s instead of Clariden's 96 GB GPUs.
+# Only the engine's memory settings change:
+#   - max_position_embeddings 8192: verl hands vLLM the model's full context
+#     (65536), one sequence of which needs 32 GiB of cache. Prompt plus answer
+#     stay below 4096. The rope scaling (YaRN) names its own original length
+#     and factor, so the override does not touch it.
+#   - gpu_memory_utilization 0.4 instead of 0.6, as in the Qwen3-8B runs.
+# The history-only baseline of olmo3_7b_sdpo_pd_deon-open20_tft_200, on the
+# same cluster and SDPO commit.
+#
+#   SEED=1 GPUS=2 DRY_RUN=1 bash scripts/slurm/alliance/train_verl.sh olmo3_7b_sdpo_pd_deon_tft_200_v2
+defaults:
+  - olmo3_7b_sdpo_pd_deon_tft_200
+  - _self_
+
+actor_rollout_ref:
+  model:
+    override_config:
+      max_position_embeddings: 8192
+  rollout:
+    gpu_memory_utilization: 0.4

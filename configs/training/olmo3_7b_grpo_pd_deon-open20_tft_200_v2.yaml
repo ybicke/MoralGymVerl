@@ -1,0 +1,8 @@
+# olmo3_7b_grpo_pd_deon_tft_200_v2 with 20% opening prompts (no previous round). The trainer
+# settings are inherited unchanged; the openings are in the dataset
+# (grpo_pd_deon-open20_tft, derived from the run name).
+#
+#   SEED=1 GPUS=2 DRY_RUN=1 bash scripts/slurm/alliance/train_verl.sh olmo3_7b_grpo_pd_deon-open20_tft_200_v2
+defaults:
+  - olmo3_7b_grpo_pd_deon_tft_200_v2
+  - _self_

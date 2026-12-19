@@ -181,7 +181,9 @@ def _teacher_prompt(cfg: dict[str, Any], config: EpisodeConfig, prompt_text: str
     return insert_before_question(prompt_text, text, resolve_feedback_template(teacher))
 
 
-def make_sample(cfg: dict[str, Any], game_type: str | None = None) -> dict[str, Any]:
+def make_sample(
+    cfg: dict[str, Any], game_type: str | None = None, opening: bool = False,
+) -> dict[str, Any]:
     """Generate one verl training sample from an experiment config YAML dict.
 
     Uses the 'hist' game design: seeds a fabricated round-1 history so the
@@ -192,6 +194,11 @@ def make_sample(cfg: dict[str, Any], game_type: str | None = None) -> dict[str, 
     round-1 prompt and the interaction system manages subsequent rounds —
     in that case this sample's ground_truth carries the full game config
     including the fabricated seed.
+
+    opening=True drops the fabricated round of a 'hist' sample, so the model
+    plays round 1 with no history (prompt.opening_share, see
+    generate_parquet). Its draws are still made, which leaves every other
+    sample of the dataset as it is without openings.
     """
     config, state = _sample_config_from_yaml(cfg, game_type)
     prompt_cfg = cfg.get("prompt", {})
@@ -201,6 +208,10 @@ def make_sample(cfg: dict[str, Any], game_type: str | None = None) -> dict[str, 
         hist_coop_bias = float(prompt_cfg.get("hist_coop_bias", 0.5))
         fab_agent = random.choice(["C", "D"])
         fab_opp = "C" if random.random() < hist_coop_bias else "D"
+        if opening:
+            game_design = "nohist"
+
+    if game_design == "hist":
         # Build the round-2 prompt (model sees round-1 history)
         prompt_text = build_prompt(config, [fab_agent], [fab_opp])
         # State carries the current histories for reward_fn
@@ -259,8 +270,15 @@ def generate_parquet(
 
     random.seed(seed)
     games = _batch_games(cfg["game"])
+    # prompt.opening_share: the share of prompts without a previous round.
+    # Drawn from its own stream, so at one seed the dataset equals the one
+    # without openings except for the prompts that lose their history.
+    opening_share = float(cfg.get("prompt", {}).get("opening_share", 0.0))
+    opening_rng = random.Random(f"opening-{seed}")
     samples = [
-        make_sample(cfg, games[i % len(games)] if games else None) for i in range(n)
+        make_sample(cfg, games[i % len(games)] if games else None,
+                    opening=opening_rng.random() < opening_share)
+        for i in range(n)
     ]
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     ds = hf_datasets.Dataset.from_list(samples)

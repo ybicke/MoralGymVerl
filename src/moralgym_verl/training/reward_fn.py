@@ -133,6 +133,9 @@ def _game_metrics(action: str | None, state: dict) -> dict[str, float]:
         "exploitation_cond_rate": float(action == "D" and opp_prev == "C"),
         "forgiveness_rate": float(action == "C" and opp_prev == "D"),
         "retaliation_rate": float(action == "D" and opp_prev == "D"),
+        # Cooperation on prompts without a previous round, as a share of ALL
+        # answers like the rates above (its maximum is prompt.opening_share).
+        "opening_cooperation_rate": float(action == "C" and opp_prev is None),
     }
 
 
