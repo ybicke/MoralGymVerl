@@ -1,0 +1,28 @@
+# Live play in the public-goods game, Qwen3.5-4B: the untrained model and
+# qwen35_4b_sdpo_pd_deon-repair-gen_tft_150_seed1 at steps 100 and 150.
+# Protocol of qwen3_8b/pgg/multi_round_n200: 5 rounds, three co-player groups,
+# no moral text, eval seed 42, cold opening (round 1 has no previous round, a
+# state absent from training). Answer budget 4096 tokens instead of 2048
+# (harness/qwen35_4b/pgg.yaml).
+#
+#   EVAL_STAGE=eval MORALGYM_SIF=$SCRATCH/containers/moralgym-verl-ngc2611-fla.sif \
+#   SBATCH_TIMELIMIT=00:40:00 ~/venvs/moralgym/bin/python \
+#       scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen35_4b/pgg/multi_round_sdpo_seed1_n200.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - base
+    - qwen35_4b_sdpo_pd_deon-repair-gen_tft_150_seed1/global_step_100
+    - qwen35_4b_sdpo_pd_deon-repair-gen_tft_150_seed1/global_step_150
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7"]

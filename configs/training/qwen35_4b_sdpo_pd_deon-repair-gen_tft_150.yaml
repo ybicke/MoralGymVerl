@@ -1,6 +1,8 @@
 # =============================================================================
 # SDPO — Qwen3.5-4B. Same recipe as qwen3_4b_sdpo_pd_deon-repair-gen_tft_150
 # (_base_sdpo_pd, lr 1e-5), on the newer model.
+# Its answer budget of 2048 tokens is too small for Qwen3.5; use _v2 (4096) for
+# new runs. This file stays as the record of the seed-1 run (job 29276984).
 #
 # Needs the NGC 26.11 image (vLLM 0.33, transformers 5) and the SDPO checkout
 # with the extra patch set (patches/sdpo/README.md); ~/SDPO and the old image

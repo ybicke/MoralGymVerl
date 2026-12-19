@@ -1,0 +1,30 @@
+# Checkpoint eval of qwen35_4b_sdpo_pd_deon-repair-gen_tft_150_seed1 on its
+# training game: single-round PD in the list format, no moral text in the
+# prompt, 100 answers per situation at temperature 0.7, as in the other
+# ckpt_ladder specs. Answer budget 4096 tokens (harness/qwen35_4b/classic.yaml);
+# the run itself was trained with 2048. Reference row (step 0):
+# teacher_signal/qwen35_4b/classic/pd_reference_list (run at 2048).
+#
+# Step 150 first, as a check that the eval reproduces the cooperation seen in
+# the training validation (60%) and of how many answers 4096 tokens still cut.
+#
+#   EVAL_STAGE=eval MORALGYM_SIF=$SCRATCH/containers/moralgym-verl-ngc2611-fla.sif \
+#   SBATCH_TIMELIMIT=00:15:00 ~/venvs/moralgym/bin/python \
+#       scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/post_training/qwen35_4b_sdpo_pd_deon-repair-gen_tft_150_seed1/classic/ckpt_ladder.yaml --no-pack
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [none]
+  protocol: [single_round]
+  checkpoint:
+    - qwen35_4b_sdpo_pd_deon-repair-gen_tft_150_seed1/global_step_150
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7"]

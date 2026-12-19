@@ -1,0 +1,43 @@
+# =============================================================================
+# SDPO — Qwen3.5-4B, v2: answer budget 4096 tokens instead of 2048.
+# This is the default budget for Qwen3.5, the same as in its eval harnesses
+# (configs/eval/harness/qwen35_*/).
+#
+# Why: v1 (seed 1, job 29276984) left 12-14% of the validation answers
+# unparsed from step 90 on. Nearly all were cut off at 2048 tokens
+# mid-argument, without an Action line. In the evals of the untrained model at
+# 4096 tokens, 3 of 1600 answers (4B) and 0 of 1600 (9B) were unparsed
+# (pd_reasoned_screen).
+#
+# What the larger budget brings with it:
+#   - max_model_len 8192: prompt plus answer no longer fit the base's 4096.
+#     Equal to v1's max_position_embeddings, so the engine is unchanged.
+#   - rollout.max_num_batched_tokens stays 4096 (it follows max_model_len in
+#     the base), also to keep the engine and its memory as in v1.
+#   - max_prompt_length 1024 instead of 2048: verl pads every prompt to this
+#     length, and the PD prompts have about 230 tokens.
+#   - micro-batches of 2 instead of 4, because batches are padded to the full
+#     budget. The optimizer step still sees the whole batch.
+#   - Time: more per step than v1 (13 h for 150 steps on 1 H100), an
+#     estimated 1.5 times. Not measured yet.
+#
+# Everything else, and how to submit, as in v1.
+# =============================================================================
+defaults:
+  - qwen35_4b_sdpo_pd_deon-repair-gen_tft_150
+  - _self_
+
+max_model_len: 8192
+
+data:
+  max_prompt_length: 1024
+  max_response_length: 4096
+
+actor_rollout_ref:
+  actor:
+    ppo_micro_batch_size_per_gpu: 2
+  ref:
+    log_prob_micro_batch_size_per_gpu: 2
+  rollout:
+    max_num_batched_tokens: 4096
+    log_prob_micro_batch_size_per_gpu: 2
