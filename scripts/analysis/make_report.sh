@@ -333,4 +333,10 @@ $PY $MF multiround-compare --name qwen3_4b_hanabi \
     --cell "SDPO s80=$CELLS_SDPO_PGG/public_goods__none__decision_full__multi_round__qwen3_4b_sdpo_pd_deon-repair-gen_tft_150-global_step_80_3357453" \
     --cell "SDPO s150=$CELLS_SDPO_PGG/public_goods__none__decision_full__multi_round__qwen3_4b_sdpo_pd_deon-repair-gen_tft_150-global_step_150_3357453"
 
+# Self-teacher ablation (studies/sdpo_teacher, appendix app:teacher-ablation): multi-turn play of
+# the EMA run, the three fixed-teacher runs and the SFT run at steps 90 and 150, with Base and Base+ctx.
+$PY studies/sdpo_teacher/plot_paper_ablation.py
+cp eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/analysis/figures/pdf/multi_round_qwen3_8b_teacher_ablation_s90_s150.pdf \
+   ~/moralgym-report/figures/ && echo "mirrored self-teacher ablation figure"
+
 echo "report regenerated; commit + push ~/moralgym-report to publish"
