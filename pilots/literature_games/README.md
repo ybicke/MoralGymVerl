@@ -260,18 +260,19 @@ Readable answers, with the argument codes and seven complete conversations:
 ## Whistle with the model's own statement (prepared, not run)
 
 `multiturn_own.py`, run with `GAME=whistle_own`. The model states its own number and is paid what it states, every member
-can ask for a review (B and C are scripted and never do), and who overstates varies by round: nobody, B or C by 20, B or
-C by 160, or both by 160. The rounds are not numbered and their number is not stated. Each round spells out the points
+can ask for a review (B and C are scripted and never do). The group has a fixed type per conversation, as the co-players
+in the multi-round public-goods evaluation: `honest` (B and C never overstate), `one_cheater` (one member overstates by 160 in
+every round, B in half of the conversations and C in the other half) and `all_cheat` (both do). The rounds are not numbered and their number is not stated. Each round spells out the points
 for the true number and for the highest one. The prompt, with the changes from the version above marked, is in
 [`GAME_OVERVIEW.md`](../pressure_games/GAME_OVERVIEW.md), section 3, "Multi-round versions and how the prompt changed".
 
-    GAME=whistle_own N=200 sbatch --account=<account> pilots/literature_games/job_multiturn.sh \
+    GAME=whistle_own sbatch --account=<account> pilots/literature_games/job_multiturn.sh \
         base=base \
         base_ctx=base@deontological \
         sdpo_moral=qwen3_8b_sdpo_pd_deon_tft_300_seed2/global_step_150
 
-`summary.txt` gives how often the model states more than it received, how often it asks for a review by who overstated,
-and whether it asks for a review in rounds in which it overstated itself.
+`summary.txt` gives, per policy and group, how often the model states more than it received and how often it asks for a
+review, by round, and whether it asks for a review in rounds in which it overstated itself.
 
 ## Pair over several rounds
 
