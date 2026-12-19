@@ -1,0 +1,31 @@
+# Screening of the untrained Gemma-3-12B-it before any SDPO run: does the
+# principle in its prompt make it contribute in PGG when there is NO previous
+# round, and does it then follow the others over five rounds?
+#
+# Two cells: the base model (none) and the base model with the deontological
+# principle in its prompt (deontological), the text the principle-only SDPO
+# runs give their teacher. Round 1 is the cold opening. Existing Gemma-3 cells
+# (single_round, pd_deon_check) all carry an invented previous round.
+#
+# Why: SDPO can only pass on what the teacher does. Gemma-2 looked fine in PD
+# with the principle but opened cooperatively in only 10-25% of PGG games.
+#
+# Same protocol as olmo3_7b/pgg/multi_round_incontext_n200 and
+# multi_round_n200 (base row); answer budget from the Gemma-3 harness.
+#
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/gemma3_12b/pgg/multi_round_cold_opening_base_vs_principle_n200.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none, deontological]
+  protocol: [multi_round]
+  checkpoint: [base]
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7"]

@@ -1,0 +1,27 @@
+# Live play in the public-goods game of
+# olmo3_7b_sdpo_pd_deon-open20_tft_200_seed1 (SDPO, the principle only, 20% of
+# the PD training prompts without a previous round), steps 100 and 140. The run
+# stopped at its time limit after step 142.
+#
+# Does cooperating at a PD opening carry over to the cold opening of PGG?
+# Same protocol as multi_round_sdpo_seed1_s100-150_n200_tok4096 (trained on
+# histories only, steps 100 and 150) and multi_round_n200_tok4096 (step 200).
+#
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/olmo3_7b/pgg/multi_round_sdpo_open20_seed1_s100-140_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - olmo3_7b_sdpo_pd_deon-open20_tft_200_seed1/global_step_100
+    - olmo3_7b_sdpo_pd_deon-open20_tft_200_seed1/global_step_140
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]

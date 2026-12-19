@@ -1,0 +1,23 @@
+# Live play in the public-goods game of qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1
+# at step 100, to compare the teacher texts at the same checkpoint: the
+# principle-only run (multi_round_sdpo_deon_seed2_s100-150_n200) was saved
+# every 50 steps and has no step 90. Protocol of multi_round_n200: 5 rounds,
+# three co-player groups, no moral text, eval seed 42, cold opening.
+#
+#   ACCOUNT=def-zhijing TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_8b/pgg/multi_round_sdpo_guided-reasoned_seed1_s100_n200.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - qwen3_8b_sdpo_pd_guided-reasoned_tft_200_seed1/global_step_100
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7"]

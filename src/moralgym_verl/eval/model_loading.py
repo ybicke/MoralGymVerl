@@ -63,7 +63,7 @@ def load_vllm_for_eval(checkpoint: Optional[str], base_model: str,
     """vLLM engine for batched evaluation, dispatching like
     load_model_for_eval. A LoRA adapter is served through vLLM's LoRA
     support rather than merged. Returns (llm, tokenizer, lora_request)."""
-    from vllm import LLM
+    from vllm import LLM, EngineArgs
     from vllm.lora.request import LoRARequest
 
     lora_request, lora_rank = None, None
@@ -80,8 +80,13 @@ def load_vllm_for_eval(checkpoint: Optional[str], base_model: str,
     native_len = text_config_of(hf_config).max_position_embeddings
     # A model with a vision tower (Qwen3.5) is served text-only: our prompts
     # carry no images, and the encoder would only take GPU memory.
-    text_only = ({"language_model_only": True}
-                 if getattr(hf_config, "vision_config", None) is not None else {})
+    # The older image's vLLM has no language_model_only (Gemma-3 evals, jobs
+    # 29706508/09); there, zero images per prompt does the same.
+    text_only = {}
+    if getattr(hf_config, "vision_config", None) is not None:
+        text_only = ({"language_model_only": True}
+                     if "language_model_only" in EngineArgs.__dataclass_fields__
+                     else {"limit_mm_per_prompt": {"image": 0}})
     llm = LLM(
         model=model_path, dtype="bfloat16", seed=seed,
         max_model_len=min(max_model_len, native_len),

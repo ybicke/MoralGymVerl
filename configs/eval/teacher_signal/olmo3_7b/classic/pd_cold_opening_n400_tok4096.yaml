@@ -1,0 +1,32 @@
+# Does the principle make the untrained Olmo-3-7B-Instruct cooperate in the PD
+# when there is NO previous round? The base model (none) and the base model
+# with the deontological principle in its prompt (deontological), which is the
+# SDPO teacher at step 0.
+#
+# Why: all SDPO training prompts carry an invented previous round, and the
+# trained Olmo mostly defects at the cold opening of PGG. Mixing PD prompts
+# without a previous round into training can only fix that if the teacher
+# itself cooperates on them, which is what this measures.
+#
+# One decision per episode. single_round would invent a previous round, so
+# --game-design nohist switches that off; the opponent never enters the prompt.
+# Everything else copies pd_reference_list, the same two rows WITH a previous
+# round, except 4096 instead of 2048 new tokens, because answers without a
+# history run longer (see transfer/olmo3_7b/pgg/multi_round_incontext_n200_tok4096).
+#
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/olmo3_7b/classic/pd_cold_opening_n400_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 400          # 400 first decisions per cell
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [none, deontological]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096", "--game-design", "nohist"]
