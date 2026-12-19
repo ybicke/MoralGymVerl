@@ -325,5 +325,6 @@ run at step 150, and `whistle` is our own shortened game.
 - `run.py`: model loading, summary
 - `job.sh`: Slurm job for Fir and Rorqual
 - `test_games.py`: checks of prompts and scoring
+- `readable_traces.py`: writes readable answer files per game to `eval_results/transfer/qwen3_8b/<game>/`
 - `multiturn.py` (whistle), `multiturn_pair.py` (pair), `run_multiturn.py`, `job_multiturn.sh`, `test_multiturn*.py`: the
   multi-round games
