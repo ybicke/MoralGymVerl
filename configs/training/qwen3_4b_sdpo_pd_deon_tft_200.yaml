@@ -1,0 +1,41 @@
+# =============================================================================
+# SDPO deon-only, Qwen3-4B-Instruct-2507, 200 steps: the 4B twin of
+# qwen3_8b_sdpo_pd_deon_tft_200, the run of the paper. Same trainer
+# (_base_sdpo_pd, lr 1e-5), same dataset (sdpo_pd_deon_tft, derived from the
+# run name), same number of steps, validation and checkpoints.
+#
+# Differences from the 8B config, all forced by the model:
+#   - model.path.
+#   - no apply_chat_template_kwargs: Instruct-2507 has no thinking mode and
+#     its template no enable_thinking branch (the 8B is the hybrid model and
+#     needs the kwarg to switch thinking off).
+#   - model.override_config.max_position_embeddings 8192: verl hands vLLM the
+#     model's full context as max_model_len (262144 for 2507, 40960 for the
+#     8B), and the engine then reserves cache for one sequence of that length,
+#     which does not fit an 80 GB H100 (smoke 29115540). The override caps
+#     what verl reads, as in qwen3_4b_sdpo_pd_guided-reasoned2_tft_150; 8192 is
+#     twice the trainer's max_model_len of 4096. It does not change the prompts
+#     or the answer budget.
+#
+# Screen of the teacher at step 0: teacher_signal/qwen3_4b/classic/
+# pd_deon_screen (job 29778284).
+#
+# Run as seed replicates, on 1 H100 (the 8B takes 2):
+#   SEED=1 GPUS=1 DRY_RUN=1 bash scripts/slurm/alliance/train_verl.sh qwen3_4b_sdpo_pd_deon_tft_200
+# =============================================================================
+defaults:
+  - _base_sdpo_pd
+  - _self_
+
+actor_rollout_ref:
+  model:
+    path: Qwen/Qwen3-4B-Instruct-2507
+    custom_chat_template: null
+    override_config:
+      max_position_embeddings: 8192
+  actor:
+    optim:
+      lr: 1.0e-5
+
+trainer:
+  total_training_steps: 200
