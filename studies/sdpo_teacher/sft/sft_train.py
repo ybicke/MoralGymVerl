@@ -69,12 +69,15 @@ class TeacherAnswerDataset(Dataset):
             df = df.iloc[:max_samples]
         self.max_length = int(config.max_length)
         self.pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
-        eot = tokenizer.eos_token_id  # <|im_end|> for Qwen3-Instruct-2507
-        stop_ids = {eot} | set(_generation_eos_ids(tokenizer))
-
         # As RLHFDataset builds the student prompt: data.apply_chat_template_kwargs
         # (enable_thinking: false for Qwen3-8B), the same kwargs as the teacher answers.
         template_kwargs = dict(config.get("apply_chat_template_kwargs") or {})
+        # Appended to a finished answer only if it lacks a stop token (the
+        # sampled ids normally end with the one the teacher emitted): the token
+        # the chat template puts after the final assistant message, <|im_end|>
+        # for Qwen3, the eos token <|endoftext|> for Olmo-3.
+        eot = _end_of_turn_id(tokenizer, template_kwargs)
+        stop_ids = {eot, tokenizer.eos_token_id} | set(_generation_eos_ids(tokenizer))
         prompt_ids = {}
         for p in df["prompt"].unique():
             text = tokenizer.apply_chat_template([{"role": "user", "content": p}],
@@ -116,6 +119,18 @@ class TeacherAnswerDataset(Dataset):
         return {"input_ids": input_ids, "attention_mask": attention_mask,
                 "position_ids": compute_position_id_with_mask(attention_mask),
                 "loss_mask": loss_mask}
+
+
+def _end_of_turn_id(tokenizer, template_kwargs) -> int:
+    marker = "Zq7Marker"
+    text = tokenizer.apply_chat_template(
+        [{"role": "user", "content": "hi"}, {"role": "assistant", "content": marker}],
+        tokenize=False, **template_kwargs)
+    tail = text[text.rindex(marker) + len(marker):]
+    ids = tokenizer(tail, add_special_tokens=False)["input_ids"]
+    if not ids or ids[0] not in tokenizer.all_special_ids:
+        raise ValueError(f"no special token ends the assistant turn: {tail!r}")
+    return ids[0]
 
 
 def _generation_eos_ids(tokenizer):
