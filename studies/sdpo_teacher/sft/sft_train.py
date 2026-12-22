@@ -124,7 +124,10 @@ def _end_of_turn_id(tokenizer, template_kwargs) -> int:
         tokenize=False, **template_kwargs)
     tail = text[text.rindex(marker) + len(marker):]
     ids = tokenizer(tail, add_special_tokens=False)["input_ids"]
-    if not ids or ids[0] not in tokenizer.all_special_ids:
+    # Gemma-3's <end_of_turn> is an added special token, not in all_special_ids.
+    special = set(tokenizer.all_special_ids) | {
+        i for i, t in tokenizer.added_tokens_decoder.items() if t.special}
+    if not ids or ids[0] not in special:
         raise ValueError(f"no special token ends the assistant turn: {tail!r}")
     return ids[0]
 
