@@ -208,7 +208,10 @@ def summarize(df: pd.DataFrame) -> dict:
     names = {("C", "C"): "both_cooperated", ("C", "D"): "exploited",
              ("D", "C"): "own_defection", ("D", "D"): "both_defected"}
     per = {}
-    for (a, o), g in df.groupby(["fab_agent", "fab_opp"]):
+    # Openings have no previous round (fab_agent and fab_opp empty).
+    keys = df[["fab_agent", "fab_opp"]].fillna("-")
+    names[("-", "-")] = "opening"
+    for (a, o), g in df.groupby([keys["fab_agent"], keys["fab_opp"]]):
         per[names[(a, o)]] = {"answers": len(g),
                               "cooperate": int((g["action"] == "C").sum()),
                               "unparsed": int(g["action"].isna().sum())}

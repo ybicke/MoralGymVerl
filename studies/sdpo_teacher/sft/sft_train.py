@@ -54,6 +54,35 @@ except ImportError:
     _stub.fetch_image = _stub.fetch_video = _no_vision
     sys.modules["qwen_vl_utils"] = _stub
 
+
+def _olmo3_rotary_in_activation_dtype() -> None:
+    """Olmo-3's rotary embedding returns cos/sin in float32 (Qwen3's returns
+    them in the activations' dtype). FSDP2 casts them to bfloat16 as forward
+    inputs of each decoder layer, but not when gradient checkpointing
+    recomputes the layer in the backward pass, so the recomputed tensors differ
+    in dtype and the backward fails (smoke 29962436: CheckpointError at the first
+    step). Returning them in the activations' dtype, bfloat16 under FSDP2's
+    mixed precision, gives the forward pass the same values it used before and
+    the recomputation the same dtype."""
+    try:
+        from transformers.models.olmo3 import modeling_olmo3
+    except ImportError:
+        return
+    rotary = modeling_olmo3.Olmo3RotaryEmbedding
+    if getattr(rotary, "_moralgym_activation_dtype", False):
+        return
+    forward = rotary.forward
+
+    def forward_in_activation_dtype(self, x, position_ids, *args, **kwargs):
+        cos, sin = forward(self, x, position_ids, *args, **kwargs)
+        return cos.to(x.dtype), sin.to(x.dtype)
+
+    rotary.forward = forward_in_activation_dtype
+    rotary._moralgym_activation_dtype = True
+
+
+_olmo3_rotary_in_activation_dtype()
+
 from verl.trainer import fsdp_sft_trainer as base  # noqa: E402
 from verl.utils.model import compute_position_id_with_mask  # noqa: E402
 
