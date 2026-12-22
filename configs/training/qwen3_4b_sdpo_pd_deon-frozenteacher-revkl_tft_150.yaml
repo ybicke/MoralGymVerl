@@ -1,0 +1,20 @@
+# SDPO teacher study, Qwen3-4B, plain deontological principle, frozen teacher
+# with reverse KL (studies/sdpo_teacher/qwen3_4b_deon/README.md): the run
+# qwen3_4b_sdpo_pd_deon-frozenteacher_tft_150 with alpha 1.0 instead of 0.5.
+# One changed setting against that run. NOT RUN.
+#
+# alpha 1.0 is reverse KL, KL(student ‖ teacher): it penalises the student for
+# weight on tokens the teacher finds unlikely. alpha 0.5 is the symmetric JSD
+# (core_algos.compute_self_distillation_loss). The divergence is computed per
+# token on answers the student sampled, over the student's top-100 tokens plus
+# a tail bucket.
+#
+#   GPUS=1 bash studies/sdpo_teacher/submit.sh qwen3_4b_deon frozenteacher-revkl
+defaults:
+  - qwen3_4b_sdpo_pd_deon-frozenteacher_tft_150
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      alpha: 1.0

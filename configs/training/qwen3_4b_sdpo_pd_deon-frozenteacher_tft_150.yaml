@@ -1,0 +1,32 @@
+# SDPO teacher study, Qwen3-4B, plain deontological principle, frozen teacher
+# with JSD (studies/sdpo_teacher/qwen3_4b_deon/README.md): the standard run
+# qwen3_4b_sdpo_pd_deon_tft_200, the baseline of this study (EMA teacher at
+# rate 0.01, alpha 0.5), with teacher_update_rate 0.0. NOT RUN.
+#
+# At 0.01 the teacher keeps 0.99^n of the initial model: 61% at step 50, 37% at
+# step 100, 22% at step 150. At 0.0 dp_actor._update_teacher returns before
+# touching the weights, so the teacher stays the base model with the principle
+# in its prompt (confirmed on this model in smoke 29200019: all teacher lora_B
+# tensors zero).
+#
+# Two further differences from the baseline, neither of which changes the
+# training of the first 150 steps:
+#   - 150 steps instead of 200. The learning rate is constant after warmup, so
+#     the baseline's checkpoints up to step 150 are the comparison. To extend,
+#     resubmit with a higher trainer.total_training_steps.
+#   - trainer.test_freq -1: no in-training validation. It steers nothing and
+#     costs about 2.5 min per pass. Checkpoints are saved every 10 steps.
+#
+#   GPUS=1 bash studies/sdpo_teacher/submit.sh qwen3_4b_deon frozenteacher
+defaults:
+  - qwen3_4b_sdpo_pd_deon_tft_200
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      teacher_update_rate: 0.0
+
+trainer:
+  total_training_steps: 150
+  test_freq: -1

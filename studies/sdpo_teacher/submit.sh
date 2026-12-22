@@ -27,7 +27,7 @@ MODEL_DIR="${1:?${USAGE}}"; SETTING="${2:?${USAGE}}"; shift 2
 . "${HERE}/${MODEL_DIR}/study.env"
 
 if [ "${SETTING}" = "baseline" ]; then
-    CONFIG="${MODEL}_sdpo_pd_${ARM}_tft_${STEPS}"
+    CONFIG="${MODEL}_sdpo_pd_${ARM}_tft_${BASELINE_STEPS:-${STEPS}}"
 else
     CONFIG="${MODEL}_sdpo_pd_${ARM}-${SETTING}_tft_${STEPS}"
 fi

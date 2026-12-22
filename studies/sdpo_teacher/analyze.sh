@@ -20,7 +20,7 @@ MODEL_DIR="${1:?Usage: analyze.sh <model> [--window N]}"; shift
 PYTHON="${PYTHON:-python3}"
 SEED="${SEED:-1}"
 
-RUNS=("${MODEL}_sdpo_pd_${ARM}_tft_${STEPS}")
+RUNS=("${MODEL}_sdpo_pd_${ARM}_tft_${BASELINE_STEPS:-${STEPS}}")   # BASELINE_STEPS: baseline with another length
 for cfg in "${REPO_ROOT}/configs/training/${MODEL}_sdpo_pd_${ARM}-"*"_tft_${STEPS}.yaml"; do
     [ -f "${cfg}" ] && RUNS+=("$(basename "${cfg}" .yaml)")
 done

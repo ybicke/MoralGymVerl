@@ -10,6 +10,7 @@ status, results) and a `study.env` that the wrappers read.
 |---|---|---|---|
 | Qwen3-8B | [`qwen3_8b/`](qwen3_8b/README.md) | `guided_reasoned_v1` (archived) | main line: existing baseline, three settings |
 | Qwen3-4B | [`qwen3_4b/`](qwen3_4b/README.md) | `guided_reasoned` (current) | parked: screens and smoke done, runs cancelled before start |
+| Qwen3-4B | [`qwen3_4b_deon/`](qwen3_4b_deon/README.md) | plain deontological principle | same four runs on the plain principle, EMA rate 0.01: baseline training, three frozen-teacher configs written |
 
 ## Choice of model (2026-12-12)
 

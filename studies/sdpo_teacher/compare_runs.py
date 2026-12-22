@@ -62,7 +62,7 @@ def main():
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args()
     e = env(a.model)
-    base = f"{e['MODEL']}_sdpo_pd_{e['ARM']}_tft_{e['STEPS']}"
+    base = f"{e['MODEL']}_sdpo_pd_{e['ARM']}_tft_{e.get('BASELINE_STEPS', e['STEPS'])}"
     names = [("baseline", base)]
     for cfg in sorted((REPO / "configs/training").glob(f"{e['MODEL']}_sdpo_pd_{e['ARM']}-*_tft_{e['STEPS']}.yaml"),
                       key=lambda p: len(p.stem)):
