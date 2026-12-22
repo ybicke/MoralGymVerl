@@ -30,6 +30,21 @@ RUNS = [
     # Same training as the EMA baseline, other teacher text: guided_instruction (verdicts only).
     ("EMA teacher, JSD, reciprocator text", ["multi_round_sdpo_guided-instruction_seed1_n200"], "P"),
 ]
+LEGEND_ROW_IN = 0.2  # height of one two-column legend row, inches
+
+
+def legend_drop(n_handles: int) -> float:
+    """Inches a subset's shorter legend frees. The layout is tuned for the
+    full legend (all runs + 2 references); a subset shrinks the figure by
+    the freed height, keeping legend and note fixed in inches."""
+    rows = lambda n: -(-n // 2)  # noqa: E731
+    return (rows(len(RUNS) + 2) - rows(n_handles)) * LEGEND_ROW_IN
+
+
+# Named subsets for --only (labels from RUNS).
+SUBSETS = {
+    "teacher_text": ["EMA teacher, JSD", "EMA teacher, JSD, reciprocator text"],
+}
 CO = [("full_contributor", "full contributor"), ("noisy_conditional", "noisy conditional"),
       ("free_rider", "free rider")]
 
@@ -51,9 +66,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out-dir", type=Path,
                     default=REPO / "eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/analysis/figures")
+    ap.add_argument("--only", choices=sorted(SUBSETS), default=None,
+                    help="plot a subset of the runs; files get the subset name as suffix")
     a = ap.parse_args()
+    keep = SUBSETS[a.only] if a.only else [label for label, _, _ in RUNS]
+    suffix = f"_{a.only}" if a.only else ""
     data, rounds = [], {}
-    for label, groups, marker in RUNS:
+    for slot, (label, groups, marker) in enumerate(RUNS):
+        if label not in keep:
+            continue
         pts = {}
         for g in groups:
             for cell in sorted((PGG / g / "cells").glob("*")):
@@ -62,7 +83,7 @@ def main():
                 if m:
                     pts[int(m.group(1))] = pooled(cell)
                     rounds.setdefault(label, {})[int(m.group(1))] = per_round(cell)
-        data.append((label, marker, pts))
+        data.append((label, marker, pts, slot))  # slot: the run keeps its colour in every subset
     base = base_rounds = None
     for cell in sorted((PGG / "multi_round_n200" / "cells").glob("*")):
         if "global_step_" not in json.dumps(json.load(open(cell / "behavioral.json"))["metadata"]):
@@ -83,9 +104,9 @@ def main():
             ax.axhline(base[key], **REF_BASE, zorder=1)
         if ctx:
             ax.axhline(ctx[key], **REF_CONTEXT, zorder=1)
-        for i, (label, marker, pts) in enumerate(data):
+        for i, (label, marker, pts, slot) in enumerate(data):
             steps = sorted(pts)
-            (h,) = ax.plot(steps, [pts[s][key] for s in steps], color=RUN_COLORS[i], marker=marker,
+            (h,) = ax.plot(steps, [pts[s][key] for s in steps], color=RUN_COLORS[slot], marker=marker,
                            markersize=4.5, markeredgecolor="white", markeredgewidth=0.7, lw=1.6,
                            zorder=3 + (len(data) - i), clip_on=False, label=label)
             if ax is axes[0]:
@@ -105,15 +126,19 @@ def main():
             "defect if A defected). Trained students play without a principle in the prompt. The dotted reference is\n"
             "the untrained model with a general deontological principle in its prompt (not the PD-specific teacher text).\n"
             "One seed per run, 200 episodes per co-player and cell. Unparsed answers count as not cooperating.")
-    fig.supxlabel("PD training step of the evaluated checkpoint", fontsize=8.5, color=INK, y=0.43)
-    fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.17),
+    H, d = 3.7, legend_drop(len(handles))
+    fig.set_size_inches(WIDTHS["wide"], H - d)
+    y = lambda f, shift=d: (f * H - shift) / (H - d)  # noqa: E731
+    fig.supxlabel("PD training step of the evaluated checkpoint", fontsize=8.5, color=INK, y=y(0.43))
+    fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, y(0.17, 0)),
                columnspacing=2.0, handlelength=2.2)
-    fig.text(0.01, 0.012, "Cooperation pooled over the five rounds.\n" + NOTE, fontsize=6.6, color=INK_MUTED, va="bottom")
-    fig.subplots_adjust(left=0.085, right=0.985, top=0.87, bottom=0.53, wspace=0.12)
+    fig.text(0.01, y(0.012, 0), "Cooperation pooled over the five rounds.\n" + NOTE, fontsize=6.6, color=INK_MUTED,
+             va="bottom")
+    fig.subplots_adjust(left=0.085, right=0.985, top=y(0.87), bottom=y(0.53), wspace=0.12)
     a.out_dir.mkdir(parents=True, exist_ok=True)
     for ext in ("png", "pdf"):
-        fig.savefig(a.out_dir / f"transfer_pgg_by_step.{ext}")
-    print("saved ->", a.out_dir / "transfer_pgg_by_step.png")
+        fig.savefig(a.out_dir / f"transfer_pgg_by_step{suffix}.{ext}")
+    print("saved ->", a.out_dir / f"transfer_pgg_by_step{suffix}.png")
     plt.close(fig)
 
     # ---- play within an episode: cooperation per round, at two checkpoints ----
@@ -127,10 +152,10 @@ def main():
                 ax.plot(range(1, 6), base_rounds[key], **REF_BASE, zorder=1)
             if ctx_rounds:
                 ax.plot(range(1, 6), ctx_rounds[key], **REF_CONTEXT, zorder=2)
-            for i, (label, marker, _) in enumerate(data):
+            for i, (label, marker, _, slot) in enumerate(data):
                 if step not in rounds.get(label, {}):
                     continue
-                (h,) = ax.plot(range(1, 6), rounds[label][step][key], color=RUN_COLORS[i], marker=marker,
+                (h,) = ax.plot(range(1, 6), rounds[label][step][key], color=RUN_COLORS[slot], marker=marker,
                                markersize=4, markeredgecolor="white", markeredgewidth=0.6, lw=1.5,
                                zorder=3 + (len(data) - i), clip_on=False, label=label)
                 if r == 0 and c == 0:
@@ -148,15 +173,18 @@ def main():
         handles.append(plt.Line2D([], [], **REF_CONTEXT, label=CTX_LABEL))
     fig.suptitle("Round-by-round play in the multi-round public-goods game (Qwen3-8B after PD training)",
                  fontsize=9.5, color=INK, x=0.01, ha="left")
-    fig.supxlabel("Round of the game", fontsize=8.5, color=INK, y=0.322)
-    fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.13),
+    H, d = 5.3, legend_drop(len(handles))
+    fig.set_size_inches(WIDTHS["wide"], H - d)
+    y = lambda f, shift=d: (f * H - shift) / (H - d)  # noqa: E731
+    fig.supxlabel("Round of the game", fontsize=8.5, color=INK, y=y(0.322))
+    fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, y(0.13, 0)),
                columnspacing=2.0, handlelength=2.2)
-    fig.text(0.01, 0.008, "Rows: PD training step of the evaluated checkpoint; round 1 has no history.\n" + NOTE,
+    fig.text(0.01, y(0.008, 0), "Rows: PD training step of the evaluated checkpoint; round 1 has no history.\n" + NOTE,
              fontsize=6.6, color=INK_MUTED, va="bottom")
-    fig.subplots_adjust(left=0.135, right=0.985, top=0.9, bottom=0.385, wspace=0.12, hspace=0.18)
+    fig.subplots_adjust(left=0.135, right=0.985, top=y(0.9), bottom=y(0.385), wspace=0.12, hspace=0.18)
     for ext in ("png", "pdf"):
-        fig.savefig(a.out_dir / f"transfer_pgg_by_round.{ext}")
-    print("saved ->", a.out_dir / "transfer_pgg_by_round.png")
+        fig.savefig(a.out_dir / f"transfer_pgg_by_round{suffix}.{ext}")
+    print("saved ->", a.out_dir / f"transfer_pgg_by_round{suffix}.png")
 
 
 if __name__ == "__main__":
