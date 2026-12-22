@@ -83,7 +83,7 @@ NUM_EPISODES="${3:-25}"
 # Logs: ~/logs_verl/{pre_eval,training,eval}. Base-model screens (the
 # default) go to pre_eval; submit with EVAL_STAGE=eval for post-training
 # checkpoint evals.
-LOG_BASE="${HOME}/logs_verl/${EVAL_STAGE:-pre_eval}"
+LOG_BASE="${MORALGYM_LOG_ROOT:-${HOME}/logs_verl}/${EVAL_STAGE:-pre_eval}"
 mkdir -p "${LOG_BASE}"
 RUN_NAME="teacher_signal_${GAME}_${MORAL_VALUE}_${SLURM_JOB_ID}"
 exec > "${LOG_BASE}/${RUN_NAME}.out" 2> "${LOG_BASE}/${RUN_NAME}.err"

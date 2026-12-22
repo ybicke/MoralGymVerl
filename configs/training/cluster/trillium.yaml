@@ -1,0 +1,7 @@
+# @package _global_
+# Trillium-only overrides (same 4x H100 80 GB nodes as Fir and Rorqual, so the
+# same keys as cluster/rorqual.yaml). train_job.sh appends this file LAST with
+# `+cluster=trillium`; see cluster/fir.yaml for what belongs here.
+trainer:
+  n_gpus_per_node: 4
+  nnodes: 1

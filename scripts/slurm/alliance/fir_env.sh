@@ -41,5 +41,5 @@ fi
 # --pwd $HOME mirrors the Clariden EDF (workdir = $HOME): Hydra writes its
 # per-run outputs/ under the working directory, and the launchers pass only
 # absolute paths, so this keeps outputs/ out of the repo checkout.
-export FIR_CONTAINER_EXEC="apptainer exec --nv -B ${SLURM_TMPDIR:-/tmp}:/tmp --pwd ${HOME} ${FIR_SIF}"
+export FIR_CONTAINER_EXEC="apptainer exec --nv -B ${SLURM_TMPDIR:-/tmp}:/tmp --pwd ${FIR_CONTAINER_PWD:-${HOME}} ${FIR_SIF}"
 unset _fir_root _fir_m _fir_envfile

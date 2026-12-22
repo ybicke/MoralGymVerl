@@ -66,8 +66,9 @@ def sbatch_resource_args(kind: str) -> List[str]:
     env = os.environ
     time = [f"--time={env['TIME']}"] if env.get("TIME") else []
     if kind == "node":
-        return [*env["FIR_SBATCH_NODE_ARGS"].split(),
-                f"--mem={env['FIR_NODE_MEM']}",
+        # FIR_NODE_MEM empty (Trillium): --mem is rejected there.
+        mem = [f"--mem={env['FIR_NODE_MEM']}"] if env.get("FIR_NODE_MEM") else []
+        return [*env["FIR_SBATCH_NODE_ARGS"].split(), *mem,
                 f"--cpus-per-task={env['FIR_PACK_CPUS_PER_CELL']}", *time]
     if kind == "gpu":
         return [*(env.get("GPU_ARGS") or env["FIR_SBATCH_GPU_ARGS"]).split(), *time]

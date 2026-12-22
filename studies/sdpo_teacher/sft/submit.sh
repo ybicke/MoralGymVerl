@@ -50,7 +50,9 @@ fi
 ENABLE_THINKING="$("${FIR_HOST_PYTHON}" -c "import sys, yaml; d = yaml.safe_load(open(sys.argv[1]))['data']; print(str((d.get('apply_chat_template_kwargs') or {}).get('enable_thinking', True)).lower())" "${CONFIG_FILE}")"
 GPUS="${GPUS:-1}"
 case "${GPUS}" in
-    [1-4]) GPU_ARGS="--gpus-per-node=h100:${GPUS} --cpus-per-task=$(( 16 * GPUS )) --mem=$(( 120 * GPUS ))G" ;;
+    [1-4]) GPU_ARGS="--gpus-per-node=h100:${GPUS} --cpus-per-task=$(( 16 * GPUS )) --mem=$(( 120 * GPUS ))G"
+           # Trillium (trillium.env): no --mem, cores follow the GPU share.
+           [ "${FIR_NO_MEM:-0}" = "1" ] && GPU_ARGS="--gpus-per-node=h100:${GPUS} --cpus-per-task=$(( GPUS * FIR_NODE_CPUS / FIR_NODE_GPUS ))" ;;
     *) echo "ERROR: GPUS must be 1-4, got '${GPUS}'" >&2; exit 1 ;;
 esac
 
@@ -81,7 +83,7 @@ PYTHONPATH="${REPO_ROOT}/src:${PYTHONPATH:-}" "${FIR_HOST_PYTHON}" -m moralgym_v
     --output-dir "${DATASET_DIR}" \
     --n-train 8000 --n-val 256 --seed "${SEED}"
 
-OUTPUT_DIR="${HOME}/logs_verl/training"
+OUTPUT_DIR="${MORALGYM_LOG_ROOT:-${HOME}/logs_verl}/training"
 mkdir -p "${OUTPUT_DIR}"
 export REPO_ROOT CONFIG_NAME RUN_NAME EXTRA_ARGS OUTPUT_DIR MODEL_ID SEED GEN_STEPS DATASET_DIR
 export ENABLE_THINKING SDPO_CONFIG

@@ -39,7 +39,7 @@ if [ "${JUDGE:-0}" = "1" ]; then
     JUDGE_NODE="$(scontrol show hostnames "${SLURM_JOB_NODELIST_HET_GROUP_1:?JUDGE=1 needs a heterogeneous job}" | head -1)"
     JUDGE_PORT=$(( 20000 + SLURM_JOB_ID % 20000 ))
     JUDGE_LOG="${OUTPUT_DIR}/${SLURM_JOB_ID}_${RUN_NAME}.judge.log"
-    srun --het-group=1 apptainer exec --nv --pwd "${HOME}" "${FIR_SIF}" \
+    srun --het-group=1 apptainer exec --nv --pwd "${FIR_CONTAINER_PWD:-${HOME}}" "${FIR_SIF}" \
         bash "${REPO_ROOT}/scripts/slurm/alliance/judge_vllm.sh" "${JUDGE_MODEL}" "${JUDGE_PORT}" \
         > "${JUDGE_LOG}" 2>&1 &
     JUDGE_SRUN=$!

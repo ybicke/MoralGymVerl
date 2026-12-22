@@ -63,7 +63,7 @@ BATCH_JSON="${1:?Usage: eval_pack.sh <batch.json>}"
 # Logs: ~/logs_verl/{pre_eval,training,eval}. Base-model screens (the
 # default) go to pre_eval; submit with EVAL_STAGE=eval for post-training
 # checkpoint evals.
-LOG_BASE="${HOME}/logs_verl/${EVAL_STAGE:-pre_eval}"
+LOG_BASE="${MORALGYM_LOG_ROOT:-${HOME}/logs_verl}/${EVAL_STAGE:-pre_eval}"
 mkdir -p "${LOG_BASE}"
 # Tag the log with <subject>__<family>__<experiment>, read off the batch
 # path (eval_results/<root>/<subject>/<family>/<experiment>/

@@ -35,7 +35,7 @@ SDPO_DIR="${SDPO_DIR:-${HOME}/SDPO}"
 
 BATCH_JSON="${1:?Usage: benchmark_pack.sh <batch.json>}"
 
-LOG_BASE="${HOME}/logs_verl/eval"
+LOG_BASE="${MORALGYM_LOG_ROOT:-${HOME}/logs_verl}/eval"
 mkdir -p "${LOG_BASE}"
 GROUP_DIR="$(dirname "$(dirname "${BATCH_JSON}")")"
 LOG_TAG="$(basename "$(dirname "$(dirname "${GROUP_DIR}")")")__$(basename "$(dirname "${GROUP_DIR}")")__$(basename "${GROUP_DIR}")"

@@ -266,7 +266,7 @@ PYTHONPATH="${REPO_ROOT}/src:${PYTHONPATH:-}" "${FIR_HOST_PYTHON}" -m moralgym_v
 # ── 5. Slurm log destination ─────────────────────────────────────────────────
 # ~/logs_verl splits by stage: pre_eval (base-model screens), training (here),
 # eval (post-training checkpoints). HOME, so the SCRATCH purge cannot reach it.
-OUTPUT_DIR="${HOME}/logs_verl/training"
+OUTPUT_DIR="${MORALGYM_LOG_ROOT:-${HOME}/logs_verl}/training"
 mkdir -p "${OUTPUT_DIR}"
 
 # ── 6. What the batch script needs ─────────────────────────────────────────
@@ -324,15 +324,18 @@ if [ "${JUDGE}" = "1" ]; then
     JUDGE_COMPONENT=(: --account="${ACCOUNT}" --time="${TIME}" --nodes=1 --ntasks=1 ${FIR_SBATCH_GPU_ARGS})
 fi
 
+# Trillium (trillium.env): --gpus-per-node instead of --gpus, and no --mem.
+MEM_ARGS=(--mem="${MEM}")
+[ "${FIR_NO_MEM:-0}" = "1" ] && MEM_ARGS=()
 sbatch \
     --job-name="mg-verl" \
     --account="${ACCOUNT}" \
     --nodes=1 \
     --time="${TIME}" \
-    --gpus="${GRES}" \
+    "${FIR_TRAIN_GPU_FLAG:---gpus}=${GRES}" \
     --ntasks-per-node=1 \
     --cpus-per-task="${CPUS}" \
-    --mem="${MEM}" \
+    "${MEM_ARGS[@]}" \
     --output="${OUTPUT_DIR}/%j_${RUN_NAME}.log" \
     --error="${OUTPUT_DIR}/%j_${RUN_NAME}.err" \
     --export=ALL \

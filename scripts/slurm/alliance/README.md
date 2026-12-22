@@ -35,6 +35,31 @@ there carry a suffix (`SLURM_ACCOUNT=rrg-zhijing_gpu` in `cluster.env`;
 `--account=def-zhijing_cpu` for the setup build). Heterogeneous jobs are
 accepted on Rorqual (checked with `sbatch --test-only`).
 
+## Trillium
+
+The same launchers run on the Trillium GPU subcluster (SciNet; log in at
+`trillium-gpu.alliancecan.ca`), added 2026-12-22 when Rorqual and Fir closed
+their logins. `trillium.env` and `configs/training/cluster/trillium.yaml`
+hold what differs:
+
+- Jobs cannot write to `$HOME` or `$PROJECT`. The checkout lives in
+  `$SCRATCH/MoralGymVerl` (eval results are written into it), Slurm logs go
+  to `$SCRATCH/logs_verl` (`MORALGYM_LOG_ROOT`) and the container starts in
+  `$SCRATCH` (`FIR_CONTAINER_PWD`). The cache folders tools write under home
+  (`~/.cache`, `~/.config`, `~/.local`, `~/.triton`, `~/.nv`) are symlinks
+  into `$SCRATCH/home_rw`, made once by hand.
+- The submit filter takes `--gpus-per-node=1` or `4` only (no `--gpus=`, no
+  2 or 3 GPUs), rejects `--mem` (`FIR_NO_MEM`, `FIR_TRAIN_GPU_FLAG`) and
+  needs at least 15 minutes outside the debug partitions
+  (`SBATCH_PARTITION=debug` for smokes). So an 8B SDPO run takes `GPUS=4`.
+- No internet on compute nodes and no local disk: W&B logs offline, and the
+  model is read from `$SCRATCH` without staging (`FIR_STAGE_MODEL=0`).
+- Accounts carry no suffix (`SLURM_ACCOUNT=rrg-zhijing`).
+- The image was copied from Rorqual, not built here.
+
+On Fir and Rorqual the launchers behave as before: the new keys are unset
+there.
+
 ## What differs on Fir
 
 - **Fast smokes**: MIG slices start within minutes while full H100s can queue
