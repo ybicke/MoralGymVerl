@@ -1,6 +1,7 @@
-# SFT baseline, Qwen3-4B, current guided_reasoned text (studies/sdpo_teacher/sft/).
-# Matched to qwen3_4b_sdpo_pd_guided-reasoned2_tft_150. Not run (moved to the 8B).
-# Read by sft_train.py, submitted with sft/submit.sh (not a verl PPO config).
+# SFT baseline, Qwen3-4B-Instruct-2507, deontological principle (studies/sdpo_teacher/sft/).
+# Matched to qwen3_4b_sdpo_pd_deon_tft_200_seed1 (same dataset, seed and teacher templates).
+#   ACCOUNT=def-zhijing TIME=06:00:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b_sft_pd_deon_tft_200
+sdpo_config: qwen3_4b_sdpo_pd_deon_tft_200
 defaults:
   - sft_trainer
   - _self_
@@ -32,7 +33,7 @@ optim:
 trainer:
   project_name: MoralGymVerl-${oc.env:USER}
   total_epochs: 1
-  total_training_steps: 150
+  total_training_steps: 200
   save_freq: 10
   test_freq: -1            # validation once, after the last step
   seed: 1
@@ -43,4 +44,4 @@ trainer:
   max_ckpt_to_keep: null
   # no resume: checkpoints lack the model shards
   resume_mode: disable
-  n_gpus_per_node: 1
+  n_gpus_per_node: 1   # set by sft_job.sh

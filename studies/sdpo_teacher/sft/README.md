@@ -86,5 +86,12 @@ reproduces the trained model; the PD eval does.
 
 ## Qwen3-4B
 
-Smoke 29217131 passed (`../qwen3_4b/README.md`, section 5). The full 4B run (29281389) was
-cancelled before it started when the baseline moved to the 8B, and its files were deleted.
+`qwen3_4b_sft_pd_deon_tft_200`, matched to `qwen3_4b_sdpo_pd_deon_tft_200_seed1`: the
+deontological principle only, 200 steps, 51,200 answers, 1 H100.
+
+```
+ACCOUNT=def-zhijing TIME=06:00:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b_sft_pd_deon_tft_200
+```
+
+Not submitted yet. An earlier guided-text 4B run was dropped (2026-12-13) after three smokes
+(`../qwen3_4b/README.md`, section 5).
