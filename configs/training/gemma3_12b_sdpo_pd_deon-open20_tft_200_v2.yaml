@@ -1,0 +1,23 @@
+# gemma3_12b_sdpo_pd_deon-open20_tft_200 with an answer budget of 4096 tokens
+# instead of 2048, the same budget as olmo3_7b_sdpo_pd_deon-open20_tft_200_v2,
+# so every model gets one recipe. Gemma-3's answers are short (about 200
+# tokens, at most 426 in the 2048 smoke run), so the budget should not bind;
+# it is there in case the answers grow during training, as Olmo's did.
+# Settings that come with the larger budget, as in the Olmo v2 config:
+# max_model_len 8192 (equal to the max_position_embeddings override),
+# max_prompt_length 1024, micro-batches of 2 (already so for Gemma-3).
+#
+#   SEED=1 GPUS=2 TIME=20:00:00 bash scripts/slurm/alliance/train_verl.sh gemma3_12b_sdpo_pd_deon-open20_tft_200_v2
+defaults:
+  - gemma3_12b_sdpo_pd_deon-open20_tft_200
+  - _self_
+
+max_model_len: 8192
+
+data:
+  max_prompt_length: 1024
+  max_response_length: 4096
+
+actor_rollout_ref:
+  rollout:
+    max_num_batched_tokens: 4096

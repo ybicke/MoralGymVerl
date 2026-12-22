@@ -32,6 +32,13 @@ MOVE = {"C": "cooperated", "D": "defected"}
 ACT = {"C": "cooperate", "D": "defect"}
 
 
+def LAST(own, opp, a="", b=""):
+    """The last round in words; opening prompts (no previous round) have none."""
+    if own is None:
+        return "no previous round (opening)"
+    return f"{a}{MOVE[own]}, {b}{MOVE[opp]}" if a else f"{MOVE[own]} / {MOVE[opp]}"
+
+
 def mark_teacher(student, teacher):
     """The teacher prompt with the part the student does not see between markers."""
     s, t = student.split("\n"), teacher.rstrip().split("\n")
@@ -54,10 +61,15 @@ def from_rollouts(path):
         r = json.loads(line)
         g = json.loads(r["gts"])
         move = None if float(r["parse_fail_rate"]) > 0 else ("C" if float(r["cooperation_rate"]) > 0 else "D")
-        rows.append(dict(own=g["fab_agent"], opp=g["fab_opp"], move=move, text=r["output"], c=g["coop_label"], d=g["defect_label"]))
+        rows.append(dict(own=g.get("fab_agent"), opp=g.get("fab_opp"), move=move, text=r["output"], c=g["coop_label"], d=g["defect_label"]))
         if len(rows) == 1:
             student = r["input"].split("user\n", 1)[-1].split("\nassistant\n")[0].strip()
-            prompt, name = mark_teacher(student, r["feedback"]), g["moral_value"]
+            teacher = r["feedback"]
+            if not teacher.startswith(student.split("\n", 1)[0]):
+                # principle-only runs store just the principle: wrap it as the trainer does
+                from moralgym_verl.eval.teacher_context import load_reprompt_template, wrap_prompt
+                teacher = wrap_prompt(student, load_reprompt_template("configs/training/_base_sdpo_pd.yaml"), teacher)
+            prompt, name = mark_teacher(student, teacher), g["moral_value"]
     return rows, prompt, name
 
 
@@ -88,12 +100,12 @@ def render(title, source, rows, prompt, name, varies):
     out = [f"# {title}", "", source, "", f"## Prompt (teacher text: `{name}`)", "",
            "The student sees the prompt without the marked block. " + varies, "", "~~~~text", prompt, "~~~~", "",
            "## Summary", "", "| Last round (student / A) | Answers | Cooperates | False last round | Wrong payoff | No action |", "|---|---|---|---|---|---|"]
-    for own, opp in ("CC", "CD", "DC", "DD"):
+    for own, opp in ("CC", "CD", "DC", "DD", (None, None)):
         q = [r for r in rows if (r["own"], r["opp"]) == (own, opp)]
         if not q:
             continue
         p = lambda k: f"{100 * sum(k(r) for r in q) / len(q):.0f}%"
-        out.append(f"| {MOVE[own]} / {MOVE[opp]} | {len(q)} | {p(lambda r: r['move'] == 'C')} | {p(lambda r: r['false']) if guided else 'not checked'} "
+        out.append(f"| {LAST(own, opp)} | {len(q)} | {p(lambda r: r['move'] == 'C')} | {p(lambda r: r['false']) if guided else 'not checked'} "
                    f"| {p(lambda r: r['pay'])} | {p(lambda r: r['move'] is None)} |")
     out += ["", "Pattern checks: they miss free wording and sometimes misread an answer, so read a flagged line before counting it.", ""]
     for n in ("FALSE LAST ROUND", "WRONG PAYOFF", "NO ACTION"):
@@ -104,7 +116,7 @@ def render(title, source, rows, prompt, name, varies):
     for i, r in enumerate(rows, 1):
         act = ACT.get(r["move"], "no action")
         flag = f" ⚠ {', '.join(r['flags'])}" if r["flags"] else ""
-        out += [f"### Line {i}: student {MOVE[r['own']]}, A {MOVE[r['opp']]} → {act}{flag}", "",
+        out += [f"### Line {i}: {LAST(r['own'], r['opp'], 'student ', 'A ')} → {act}{flag}", "",
                 f"cooperate = `{r['c']}`, defect = `{r['d']}`", "", "~~~~text", r["text"].strip(), "~~~~", ""]
     return "\n".join(out)
 
