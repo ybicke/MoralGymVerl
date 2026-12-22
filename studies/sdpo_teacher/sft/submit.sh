@@ -1,28 +1,13 @@
 #!/usr/bin/env bash
-# Submit the SFT baseline of the SDPO teacher study (../README.md, sft/README.md).
+# Submit an SFT baseline run (sft/README.md).
 #
-#   bash studies/sdpo_teacher/sft/submit.sh <model | sft config> [run_name] [hydra overrides...]
-#   DRY_RUN=1 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b             # resolve only
-#   bash studies/sdpo_teacher/sft/submit.sh qwen3_4b                        # full run
-#   GEN_STEPS=2 TIME=00:30:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b \
-#       qwen3_4b_sft_pd_guided-reasoned2_tft_smoke trainer.total_training_steps=2
+#   bash studies/sdpo_teacher/sft/submit.sh <study model dir | sft config> [run_name] [overrides...]
+#   ACCOUNT=def-zhijing TIME=08:00:00 GEN_STEPS=140 bash studies/sdpo_teacher/sft/submit.sh \
+#       olmo3_7b_sft_pd_deon-open20_tft_200 trainer.total_training_steps=140
 #
-# Config: configs/training/<MODEL>_sft_pd_<ARM>_tft_<STEPS>.yaml, from
-# studies/sdpo_teacher/<model>/study.env, or named directly (for a model with
-# no study folder, e.g. olmo3_7b_sft_pd_deon-open20_tft_200).
-# The SFT config may name the SDPO run it is matched to (sdpo_config:); the
-# teacher prompt is then built with that run's templates (gen_teacher_answers.py).
-# Run name: the config name + _seed<SEED>, unless given (smokes: *_smoke).
-# One job on one H100: (1) teacher answers with vLLM, (2) SFT, both in the
-# training container (sft_job.sh). Stage 1 is skipped when the run's answers
-# exist already, so a resubmit after a failed SFT does not regenerate them.
-#
-# The RL dataset is generated here exactly as for the SDPO runs (dataset
-# config sdpo_pd_<ARM>_tft, 8,000 train / 256 val rows, seed SEED), so the
-# prompts and their order match theirs.
-#
-# Env: SEED (1), TIME (06:00:00), GPUS (1; 2 for the 8B), GEN_STEPS (STEPS: SDPO steps whose prompts get
-# answers, 16 prompts x 16 answers each), ACCOUNT, DRY_RUN.
+# Builds the RL dataset as for the matched SDPO run (same config and seed, so the
+# same prompts), then submits sft_job.sh. Run name: <config>_seed<SEED>.
+# Env: SEED (1), TIME (06:00:00), GPUS (1), GEN_STEPS (STEPS), ACCOUNT, DRY_RUN.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,7 +43,6 @@ MORALGYM_CKPT_ROOT="${MORALGYM_CKPT_ROOT:-${SCRATCH}/moralgym_verl_runs}"
 DATASET_DIR="${SCRATCH}/moralgym_verl_datasets/${RUN_NAME}"
 TIME="${TIME:-06:00:00}"
 MODEL_ID="$("${FIR_HOST_PYTHON}" -c "import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))['model']['partial_pretrain'])" "${CONFIG_FILE}")"
-# The teacher answers use the chat template as the SFT config does (and SDPO).
 SDPO_CONFIG="$("${FIR_HOST_PYTHON}" -c "import sys, yaml; print(yaml.safe_load(open(sys.argv[1])).get('sdpo_config') or '')" "${CONFIG_FILE}")"
 if [ -n "${SDPO_CONFIG}" ] && [ ! -f "${REPO_ROOT}/configs/training/${SDPO_CONFIG}.yaml" ]; then
     echo "ERROR: sdpo_config ${SDPO_CONFIG} not in configs/training" >&2; exit 1

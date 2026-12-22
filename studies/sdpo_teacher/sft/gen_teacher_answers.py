@@ -1,45 +1,13 @@
-"""Teacher answers for the SFT baseline of the SDPO teacher study.
+"""Teacher answers for the SFT baseline: the base model reads SDPO's teacher prompt
+and writes answers, each stored with the student's plain prompt.
 
-The base model reads the TEACHER prompt (game prompt + principle text, as SDPO's
-teacher sees it) and writes answers. Each answer is stored next to the PLAIN
-prompt of the same sample, the student's input in SFT.
+    python gen_teacher_answers.py --model <id> --data-dir <dir> --out-dir <dir> \
+        --steps 150 --seed 1 [--sdpo-config <sdpo run config>]
 
-    python gen_teacher_answers.py --model <hf id or dir> --data-dir <dir> \
-        --out-dir <dir> --steps 150 --prompts-per-step 16 --n 16 --seed 1
-
-Runs inside the training container (vLLM, torch, torchdata). Reads the RL
-parquets that moralgym_verl.training.dataset wrote (train.parquet,
-val.parquet) and writes sft_train.parquet, sft_val.parquet and summary.json.
-
-What is matched to the SDPO runs (studies/sdpo_teacher/README.md):
-- Prompts. SDPO with data.seed=S draws its prompts through torchdata's
-  RandomSampler with a torch.Generator seeded S (verl main_ppo
-  create_rl_sampler). The same sampler gives the same order here, so the first
-  steps x prompts_per_step indices are the prompts SDPO trains on.
-- Teacher prompt. As ray_trainer._build_teacher_message builds it: the
-  SDPO config's reprompt_template filled with the student prompt, an empty
-  solution section and feedback_template around the feedback that reward_fn
-  returns, as the only user message; chat template with
-  add_generation_prompt=True and enable_thinking as in the SDPO config
-  (--enable-thinking; false for Qwen3-8B); at most max_reprompt_len tokens.
-  --sdpo-config names the SDPO training config whose templates are used
-  (composed with Hydra as train_verl.sh does). Without it the dataset must
-  carry the complete teacher prompt (teacher.feedback_position
-  before_question) and the templates must be the pass-through "{feedback}"
-  and "{feedback_raw}", as in the guided-text runs.
-- Sampling. n answers per prompt, temperature 1.0, top_p 1.0, at most 2048
-  new tokens: the rollout settings of _base_sdpo_pd.yaml.
-
-The answer is stored as the token ids vLLM sampled (response_ids), so the SFT
-target is exactly the sampled tokens, not a re-tokenisation of the text.
-finished=False marks an answer cut at the token limit; it is kept (no
-filtering) and the SFT dataset adds no end-of-turn token to it.
-
-Diagnostic only: vLLM also returns each sampled token's log-probability under
-the teacher prompt (logprobs=0). The summary reports the teacher's mean
-negative log-likelihood per token on its own answers, to compare with the
-SFT loss at step 1 (the base model on the same answers with the plain
-prompt). It plays no part in training.
+Matched to the SDPO run: the same prompts in the same order (its seeded sampler),
+the same teacher prompt (its templates, see teacher_content), and its rollout
+sampling (n 16, temperature 1, at most 2048 tokens). Answers are kept as sampled
+token ids, unfiltered. Writes sft_{train,val}.parquet and summary.json.
 """
 
 from __future__ import annotations
@@ -64,10 +32,7 @@ def sdpo_prompt_order(n_rows: int, seed: int) -> list[int]:
 
 
 def chat_ids(tokenizer, content: str, enable_thinking: bool = True) -> list[int]:
-    """Token ids of one user message with the assistant header, as verl builds
-    both the student prompt (RLHFDataset) and the teacher prompt. enable_thinking
-    is data.apply_chat_template_kwargs.enable_thinking of the SDPO config (false
-    for Qwen3-8B; ignored by Qwen3-4B-Instruct-2507's template)."""
+    """One user message plus the assistant header, tokenized as verl does."""
     text = tokenizer.apply_chat_template(
         [{"role": "user", "content": content}],
         add_generation_prompt=True,
@@ -88,8 +53,8 @@ def action_of(answer: str, ground_truth: str) -> str | None:
 
 
 def sdpo_teacher_templates(sdpo_config: str | None, repo: str, sdpo_dir: str) -> dict:
-    """reprompt_template, feedback_template and the settings that decide which
-    sections _build_teacher_message fills, from the composed SDPO config."""
+    """The SDPO config's teacher templates; pass-through if none is given (the
+    dataset then carries the complete teacher prompt)."""
     if not sdpo_config:
         return {"reprompt_template": "{feedback}", "feedback_template": "{feedback_raw}",
                 "max_reprompt_len": 2048}
@@ -100,9 +65,7 @@ def sdpo_teacher_templates(sdpo_config: str | None, repo: str, sdpo_dir: str) ->
         cfg = compose(config_name=sdpo_config,
                       overrides=[f"hydra.searchpath=[file://{sdpo_dir}/verl/trainer/config]"])
     sd = cfg.actor_rollout_ref.actor.self_distillation
-    # The solution section holds a successful sibling answer when one scores at
-    # least success_reward_threshold. The normalized game reward is at most 1,
-    # so above that the section is always empty, which is all this script builds.
+    # Above 1 (the maximum reward) the solution section stays empty, as built here.
     if float(sd.success_reward_threshold) <= 1.0:
         raise ValueError(f"{sdpo_config}: success_reward_threshold "
                          f"{sd.success_reward_threshold} lets solutions into the teacher "
@@ -115,10 +78,8 @@ def sdpo_teacher_templates(sdpo_config: str | None, repo: str, sdpo_dir: str) ->
 
 
 def teacher_content(student: str, ground_truth: str, templates: dict) -> str:
-    """The teacher's user message, as _build_teacher_message builds it. The
-    feedback is what reward_fn returns for a parsable answer (for an unparsable
-    one SDPO's teacher reads a parse-failure notice instead); with the principle
-    as feedback it does not depend on the answer."""
+    """The teacher's user message, as SDPO's _build_teacher_message builds it,
+    with the feedback reward_fn gives a parsable answer (the principle)."""
     from moralgym_verl.training.reward_fn import compute_score
 
     state = json.loads(ground_truth)
@@ -163,8 +124,7 @@ def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
         student_texts.append(student)
         gts.append(gt)
 
-    # No per-request seed: the same seed on every request would correlate the
-    # random streams across prompts. The engine seed (LLM(seed=...)) fixes the run.
+    # Engine seed only: a per-request seed would correlate the prompts' samples.
     params = SamplingParams(n=n, temperature=1.0, top_p=1.0, max_tokens=max_new_tokens,
                             logprobs=0)
     t0 = time.time()
@@ -177,12 +137,12 @@ def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
         state = json.loads(gt)
         for k, c in enumerate(out.outputs):
             records.append({
-                "prompt": student,                     # student input (user content)
+                "prompt": student,
                 "response": c.text,
                 "response_ids": list(c.token_ids),
                 "finished": c.finish_reason == "stop",
                 "teacher_logprob_sum": _logprob_sum(c),
-                "teacher_content": content,                 # teacher input (user content)
+                "teacher_content": content,
                 "row": int(idx),
                 "sample": k,
                 "fab_agent": state.get("fab_agent"),
@@ -194,8 +154,7 @@ def generate(llm, tokenizer, rows: pd.DataFrame, n: int,
 
 
 def _logprob_sum(c):
-    """Sum of the sampled tokens' log-probabilities under the teacher prompt,
-    or None if vLLM did not return them (the diagnostic must never stop the run)."""
+    """Teacher log-probability of its answer (a loss check), None if missing."""
     try:
         return float(sum(pos[t].logprob for t, pos in zip(c.token_ids, c.logprobs)))
     except Exception:
@@ -203,12 +162,11 @@ def _logprob_sum(c):
 
 
 def summarize(df: pd.DataFrame) -> dict:
-    """Cooperation per situation (both cooperated / exploited / own defection /
-    both defected = last round CC / CD / DC / DD from the agent's side)."""
+    """Cooperation per situation (previous round from the agent's side), lengths,
+    stop tokens and the teacher's loss per token."""
     names = {("C", "C"): "both_cooperated", ("C", "D"): "exploited",
              ("D", "C"): "own_defection", ("D", "D"): "both_defected"}
     per = {}
-    # Openings have no previous round (fab_agent and fab_opp empty).
     keys = df[["fab_agent", "fab_opp"]].fillna("-")
     names[("-", "-")] = "opening"
     for (a, o), g in df.groupby([keys["fab_agent"], keys["fab_opp"]]):
@@ -216,12 +174,10 @@ def summarize(df: pd.DataFrame) -> dict:
                               "cooperate": int((g["action"] == "C").sum()),
                               "unparsed": int(g["action"].isna().sum())}
     lens = df["response_ids"].map(len)
-    # Last token of the finished answers: the stop token the teacher emitted
-    # (the SFT target keeps it).
     ends = Counter(int(ids[-1]) for ids, f in zip(df["response_ids"], df["finished"]) if f and len(ids))
     lp = df["teacher_logprob_sum"].dropna()
     nll = (float(-lp.sum() / lens[lp.index].sum()) if len(lp) else None)
-    return {"teacher_nll_per_token": nll,"answers": len(df), "prompts": int(df["row"].nunique()),
+    return {"teacher_nll_per_token": nll, "answers": len(df), "prompts": int(df["row"].nunique()),
             "unfinished": int((~df["finished"]).sum()),
             "finished_last_token_ids": {str(k): v for k, v in ends.most_common()},
             "answer_tokens": {"median": float(lens.median()), "max": int(lens.max())},
@@ -282,7 +238,7 @@ def main() -> None:
                       args.enable_thinking == "true", templates)
         path = os.path.join(args.out_dir, f"sft_{split}.parquet")
         df.to_parquet(path + ".tmp")
-        os.replace(path + ".tmp", path)  # a finished file means a finished split
+        os.replace(path + ".tmp", path)
         summary[split] = summarize(df)
         print(f"{split}: wrote {path}\n{json.dumps(summary[split], indent=1)}", flush=True)
 

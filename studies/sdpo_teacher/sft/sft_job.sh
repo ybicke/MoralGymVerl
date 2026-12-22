@@ -1,12 +1,6 @@
 #!/bin/bash
-# Batch script of the SFT baseline, submitted by studies/sdpo_teacher/sft/submit.sh.
-# Runs on the compute node outside the container and enters it twice:
-#   1. teacher answers (gen_teacher_answers.py, vLLM), skipped if done
-#   2. SFT (sft_train.py under torchrun, one process per GPU)
-# then stages the checkpoints out as train_job.sh does. Everything arrives in
-# the environment: REPO_ROOT CONFIG_NAME RUN_NAME EXTRA_ARGS OUTPUT_DIR MODEL_ID
-# SEED GEN_STEPS DATASET_DIR ENABLE_THINKING SDPO_CONFIG MORALGYM_DIR SDPO_DIR MORALGYM_CKPT_ROOT
-# MORALGYM_STORE_ROOT.
+# SFT baseline job (submitted by submit.sh): 1. teacher answers (skipped if
+# present), 2. SFT under torchrun, then stage-out. Inputs come via the environment.
 set -uo pipefail
 . "${REPO_ROOT}/scripts/slurm/alliance/fir_env.sh" "${REPO_ROOT}"
 

@@ -1,33 +1,11 @@
-"""SFT of the student on the teacher's answers (SFT baseline, SDPO teacher study).
+"""SFT of the student on the teacher's answers: the SDPO fork's SFT trainer
+(verl/trainer/fsdp_sft_trainer.py), run with torchrun by sft_job.sh, with:
 
-Entry point around the SDPO fork's SFT trainer (verl/trainer/fsdp_sft_trainer.py),
-which it reuses for model build, FSDP, the loss and the training loop. Run with
-torchrun inside the training container:
-
-    torchrun --standalone --nproc_per_node=1 sft_train.py \
-        --config-path <MoralGymVerl>/configs/training --config-name <run> \
-        'hydra.searchpath=[file://<SDPO>/verl/trainer/config]' \
-        data.train_files=<dir>/sft_train.parquet data.val_files=<dir>/sft_val.parquet \
-        trainer.default_local_dir=<ckpt root>/<run>
-
-Three changes to the stock trainer, none in the fork itself:
-
-1. Dataset (TeacherAnswerDataset). The stock SFTDataset re-tokenises the answer
-   text and its loss mask is shifted by one: it trains the last prompt token as
-   a target and never the final end-of-turn token, so the student would not
-   learn to stop. Here the targets are exactly the sampled teacher tokens
-   (response_ids from gen_teacher_answers.py) plus end-of-turn when the answer
-   finished, and the prompt is fully masked. The student prompt is built as
-   SDPO's RLHFDataset builds it (one user message, chat template with
-   add_generation_prompt, and data.apply_chat_template_kwargs, which sets
-   enable_thinking: false for Qwen3-8B).
-2. Learning rate. The stock trainer offers only cosine and WSD, both decaying.
-   The SDPO runs use lr_warmup_steps then a constant rate; the same schedule is
-   built here from optim.lr_warmup_steps.
-3. Checkpoints. The stock trainer saves FSDP shards only. Each save here also
-   writes global_step_N/actor/lora_adapter/ in PEFT format, the layout the eval
-   harness resolves for "<run>/global_step_N" (eval_teacher_signal.sh), as the
-   SDPO runs do.
+1. TeacherAnswerDataset: the targets are the sampled teacher tokens with their
+   stop token, the prompt masked. (The stock dataset re-tokenizes the text and
+   its mask is off by one, so the student would never learn to stop.)
+2. Warmup then a constant learning rate, as the SDPO runs (stock: cosine/WSD).
+3. A PEFT lora_adapter per checkpoint, the layout the eval harness loads.
 """
 
 from __future__ import annotations
@@ -41,10 +19,8 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-# The stock trainer imports MultiTurnSFTDataset, which imports the vision
-# helpers and through them qwen_vl_utils, absent from the training container
-# (smoke 29211253 failed there). This run is text-only and never builds that
-# dataset, so a stub that fails on use stands in for the package.
+# The stock trainer imports qwen_vl_utils (vision), absent from the container
+# (smoke 29211253); this text-only run gets a stub that fails on use.
 try:
     import qwen_vl_utils  # noqa: F401
 except ImportError:
@@ -56,14 +32,10 @@ except ImportError:
 
 
 def _olmo3_rotary_in_activation_dtype() -> None:
-    """Olmo-3's rotary embedding returns cos/sin in float32 (Qwen3's returns
-    them in the activations' dtype). FSDP2 casts them to bfloat16 as forward
-    inputs of each decoder layer, but not when gradient checkpointing
-    recomputes the layer in the backward pass, so the recomputed tensors differ
-    in dtype and the backward fails (smoke 29962436: CheckpointError at the first
-    step). Returning them in the activations' dtype, bfloat16 under FSDP2's
-    mixed precision, gives the forward pass the same values it used before and
-    the recomputation the same dtype."""
+    """Olmo-3's rotary tables are float32; FSDP2 casts them to bfloat16 in the
+    forward pass but not in the checkpoint recompute, so the backward fails
+    (smoke 29962436). Returning them in the activations' dtype, as Qwen3 does,
+    keeps the forward values and makes both passes match."""
     try:
         from transformers.models.olmo3 import modeling_olmo3
     except ImportError:
@@ -88,8 +60,7 @@ from verl.utils.model import compute_position_id_with_mask  # noqa: E402
 
 
 class TeacherAnswerDataset(Dataset):
-    """Rows of gen_teacher_answers.py: prompt (student user content),
-    response_ids (sampled teacher tokens), finished (answer ended by itself)."""
+    """Rows of gen_teacher_answers.py: student prompt, sampled teacher tokens."""
 
     def __init__(self, parquet_files, tokenizer, config, max_samples: int = -1):
         files = [parquet_files] if isinstance(parquet_files, str) else list(parquet_files)
@@ -98,13 +69,10 @@ class TeacherAnswerDataset(Dataset):
             df = df.iloc[:max_samples]
         self.max_length = int(config.max_length)
         self.pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
-        # As RLHFDataset builds the student prompt: data.apply_chat_template_kwargs
-        # (enable_thinking: false for Qwen3-8B), the same kwargs as the teacher answers.
+        # Student prompt as SDPO's RLHFDataset builds it.
         template_kwargs = dict(config.get("apply_chat_template_kwargs") or {})
-        # Appended to a finished answer only if it lacks a stop token (the
-        # sampled ids normally end with the one the teacher emitted): the token
-        # the chat template puts after the final assistant message, <|im_end|>
-        # for Qwen3, the eos token <|endoftext|> for Olmo-3.
+        # Added only to a finished answer without a stop token (the sampled ids
+        # normally end with one): <|im_end|> for Qwen3, <|endoftext|> for Olmo-3.
         eot = _end_of_turn_id(tokenizer, template_kwargs)
         stop_ids = {eot, tokenizer.eos_token_id} | set(_generation_eos_ids(tokenizer))
         prompt_ids = {}
@@ -141,8 +109,7 @@ class TeacherAnswerDataset(Dataset):
         input_ids[:n] = torch.tensor(prompt + resp, dtype=torch.long)
         attention_mask = torch.zeros(self.max_length, dtype=torch.long)
         attention_mask[:n] = 1
-        # The trainer takes loss_mask[:, 1:] against labels input_ids[:, 1:], so
-        # loss_mask[t] = 1 trains token t as a target: the response tokens only.
+        # loss_mask[t] = 1 makes token t a target (the trainer shifts by one).
         loss_mask = torch.zeros(self.max_length, dtype=torch.long)
         loss_mask[len(prompt):n] = 1
         return {"input_ids": input_ids, "attention_mask": attention_mask,
@@ -174,11 +141,8 @@ def _generation_eos_ids(tokenizer):
 class StudySFTTrainer(base.FSDPSFTTrainer):
 
     def _build_dataloader(self, train_dataset, val_dataset):
-        """The stock loaders without pin_memory. In the training container the
-        StatefulDataLoader's pin-memory thread dies at the first batch
-        ("_pin_memory_loop() takes 4 positional arguments but 5 were given",
-        smoke 29215396): torchdata and torch disagree on its signature. Same
-        samplers otherwise (shuffled DistributedSampler, seed 0; drop_last)."""
+        """The stock loaders without pin_memory, whose thread crashes in the
+        container (torch/torchdata mismatch, smoke 29215396)."""
         from torch.utils.data import DistributedSampler
         from torchdata.stateful_dataloader import StatefulDataLoader
 
@@ -200,7 +164,6 @@ class StudySFTTrainer(base.FSDPSFTTrainer):
         if self.config.model.strategy != "fsdp2":
             raise ValueError("the adapter export below reads FSDP2 parameter names; "
                              "set model.strategy: fsdp2")
-        # Linear warmup over lr_warmup_steps, then constant (as the SDPO runs).
         warmup = int(self.config.optim.lr_warmup_steps)
         self.lr_scheduler = torch.optim.lr_scheduler.LambdaLR(
             self.optimizer, lambda step: min(1.0, (step + 1) / warmup) if warmup > 0 else 1.0)
@@ -209,13 +172,11 @@ class StudySFTTrainer(base.FSDPSFTTrainer):
         super().save_checkpoint(step)
         path = os.path.join(self.config.trainer.default_local_dir, f"global_step_{step}",
                             "actor", "lora_adapter")
-        # full_tensor() gathers each LoRA shard; collective, so every rank calls it.
+        # full_tensor() is collective: every rank gathers.
         lora = {name: (p.full_tensor() if hasattr(p, "full_tensor") else p).detach().cpu()
                 for name, p in self.model.named_parameters() if "lora_" in name}
         if self.device_mesh.get_rank() == 0:
             os.makedirs(path, exist_ok=True)
-            # PeftModel.save_pretrained filters lora_ keys and drops the adapter
-            # name, writing adapter_model.safetensors + adapter_config.json.
             self.model.save_pretrained(path, state_dict=lora)
             print(f"Saved LoRA adapter ({len(lora)} tensors) to {path}", flush=True)
         torch.distributed.barrier()

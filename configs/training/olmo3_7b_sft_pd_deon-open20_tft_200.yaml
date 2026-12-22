@@ -1,32 +1,8 @@
-# SFT baseline on Olmo-3-7B-Instruct (studies/sdpo_teacher/sft/README.md).
-#
-# The base model with the deontological principle in its prompt writes the
-# answers (studies/sdpo_teacher/sft/gen_teacher_answers.py); the student learns
-# them by supervised learning, without the principle. Matched to the SDPO run
-# olmo3_7b_sdpo_pd_deon-open20_tft_200_seed1 (sdpo_config below), whose PGG
-# transfer was measured at steps 100 and 140.
-#
-# NOT a verl PPO config: read by studies/sdpo_teacher/sft/sft_train.py and
-# submitted with studies/sdpo_teacher/sft/submit.sh (notes in the 4B config,
-# qwen3_4b_sft_pd_guided-reasoned2_tft_150.yaml).
-#
-# Named _200 like the SDPO config. That run stopped at step 140 (time limit),
-# so the SFT run covers its 140 steps: GEN_STEPS=140 and
-# trainer.total_training_steps=140 at submit.
-#
-# Matched to the SDPO run:
-#   data       dataset sdpo_pd_deon-open20_tft (20% of prompts without a
-#              previous round), its first 140 x 16 prompts in SDPO's order
-#              (seed 1) x 16 teacher answers = 35,840, unfiltered, one pass
-#   teacher    the SDPO config's templates: the student prompt, then
-#              "Moral value to follow:" and the principle, then "Now make
-#              your decision."; stock Olmo-3 chat template (with its default
-#              system message), no thinking kwarg
-#   answers    at most 2048 tokens, as the run's rollouts; cut answers are kept
-#   LoRA       rank 32, alpha 64, all-linear; AdamW lr 1e-5, 10 warmup steps
-#   GPUs       1 H100 (micro-batch 4, 64 accumulation steps per optimizer step)
+# SFT baseline, Olmo-3-7B, deontological principle, 20% openings (studies/sdpo_teacher/sft/).
+# Matched to olmo3_7b_sdpo_pd_deon-open20_tft_200_seed1, which stopped at step 140.
+#   TIME=08:00:00 GEN_STEPS=140 bash studies/sdpo_teacher/sft/submit.sh \
+#       olmo3_7b_sft_pd_deon-open20_tft_200 trainer.total_training_steps=140
 sdpo_config: olmo3_7b_sdpo_pd_deon-open20_tft_200
-
 defaults:
   - sft_trainer
   - _self_
@@ -34,9 +10,7 @@ defaults:
 data:
   train_batch_size: 256
   micro_batch_size_per_gpu: 4
-  # train_files / val_files are set by sft_job.sh (per-run scratch dir).
-  # Prompt (~600 tokens) + at most 2048 answer tokens + end of turn. The
-  # dataset refuses longer samples at start-up.
+  # data files are set by sft_job.sh; prompt + up to 2048 answer tokens.
   max_length: 3072
 
 model:
@@ -54,7 +28,7 @@ optim:
   betas: [0.9, 0.999]
   weight_decay: 0.01
   clip_grad: 1.0
-  # sft_train.py replaces the stock cosine schedule with warmup + constant.
+  # warmup then constant (sft_train.py)
   lr_warmup_steps: 10
 
 trainer:
@@ -62,15 +36,13 @@ trainer:
   total_epochs: 1
   total_training_steps: 200
   save_freq: 10
-  test_freq: -1            # validation runs once, after the last step
+  test_freq: -1            # validation once, after the last step
   seed: 1
   logger: [console, wandb]
-  # Checkpoints hold optimizer state, dataloader position and the adapter;
-  # the frozen base model shards are not saved (as the SDPO runs).
+  # no base-model shards; the adapter is saved by sft_train.py
   checkpoint:
     save_contents: [optimizer, extra]
   max_ckpt_to_keep: null
-  # A restart would not restore the adapter (no model shards), so resuming is
-  # off; sft_job.sh refuses a run dir that already has checkpoints.
+  # no resume: checkpoints lack the model shards
   resume_mode: disable
-  n_gpus_per_node: 1   # set by sft_job.sh from the GPUs it gets
+  n_gpus_per_node: 1   # set by sft_job.sh
