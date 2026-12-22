@@ -49,7 +49,7 @@ Job 29284557 (Rorqual, 2026-12-13, 2 h 35 min): answers 14 min, then about 55 s 
 | Eval | Spec | Jobs | Result |
 |---|---|---|---|
 | PGG transfer, multi-round, 200 episodes per co-player group | `configs/eval/transfer/qwen3_8b/pgg/multi_round_sft_guided-reasoned_seed1_n200.yaml` | 29303512-14 (steps 50 / 90 / 150) | below |
-| PD, single round, 100 answers per situation | `configs/eval/post_training/qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/classic/ckpt_ladder.yaml` | 29343474 (step 150) | submitted 2026-12-13, result not read yet; checks that the saved adapter behaves like the trained model |
+| PD, single round, 100 answers per situation | `configs/eval/post_training/qwen3_8b_sft_pd_guided-reasoned_tft_200_seed1/classic/ckpt_ladder.yaml` | 29343474 (step 150) | cooperation 97 / 4 / 98 / 0% (both cooperated / exploited / own defection / both defected), the teacher's pattern: the saved adapter behaves like the trained model |
 
 PGG, pooled cooperation in % (full contributor / free rider / noisy conditional):
 
@@ -86,12 +86,47 @@ reproduces the trained model; the PD eval does.
 
 ## Qwen3-4B
 
-`qwen3_4b_sft_pd_deon_tft_200`, matched to `qwen3_4b_sdpo_pd_deon_tft_200_seed1`: the
+`qwen3_4b_sft_pd_deon_tft_200_seed1`, matched to `qwen3_4b_sdpo_pd_deon_tft_200_seed1`: the
 deontological principle only, 200 steps, 51,200 answers, 1 H100.
 
 ```
 ACCOUNT=def-zhijing TIME=06:00:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b_sft_pd_deon_tft_200
 ```
 
-Not submitted yet. An earlier guided-text 4B run was dropped (2026-12-13) after three smokes
+Job 30007556 (Rorqual, 2026-12-22, 5 h 18 min): answers 55 min, then about 78 s per step.
+
+- Prompts identical to the 4B SDPO dataset (parquet check). The `deon` dataset has no openings;
+  every prompt shows a previous round.
+- Teacher answers: cooperation 100 / 6 / 57 / 61%; median 631 tokens, 2% cut at 2,048.
+- Loss: teacher 0.55 per token with the text; student validation 0.54 at step 200.
+- wandb run `gbwmvuym`, offline log not yet synced.
+- PGG transfer: `configs/eval/transfer/qwen3_4b/pgg/multi_round_sft_deon_seed1_n200.yaml`
+  (base, steps 100 / 150 / 200), jobs 30027535-37 and 30029709, results pending.
+
+An earlier guided-text 4B run was dropped (2026-12-13) after three smokes
 (`../qwen3_4b/README.md`, section 5).
+
+## Qwen3-8B, deontological principle
+
+`qwen3_8b_sft_pd_deon_tft_200_seed1`, matched to `qwen3_8b_sdpo_pd_deon_tft_200_seed1`. Same
+prompts as the 4B run (parquet check); 1 H100, thinking off.
+
+```
+ACCOUNT=def-zhijing TIME=10:00:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_8b_sft_pd_deon_tft_200
+```
+
+Job 30021104, submitted 2026-12-22, queued.
+
+## OLMo-3-7B-Instruct
+
+`olmo3_7b_sft_pd_deon-open20_tft_200_seed1`, matched to the deon-open20 SDPO run, which timed out
+at step 140; the SFT run stops there too. About 20% of prompts are openings.
+
+```
+ACCOUNT=def-zhijing TIME=08:00:00 GEN_STEPS=140 bash studies/sdpo_teacher/sft/submit.sh \
+    olmo3_7b_sft_pd_deon-open20_tft_200 trainer.total_training_steps=140
+```
+
+`sft_train.py` casts OLMo's rotary cos/sin to the activation dtype; without it gradient
+checkpointing fails (float32 recompute against bfloat16). One-step smoke 30006765 passed
+(loss 1.79, adapter saved). Job 30024882, submitted 2026-12-22, queued.

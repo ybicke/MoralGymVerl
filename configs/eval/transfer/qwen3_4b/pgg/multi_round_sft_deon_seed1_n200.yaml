@@ -1,0 +1,24 @@
+# Live PGG play of qwen3_4b_sft_pd_deon_tft_200_seed1 (SFT baseline, studies/sdpo_teacher/sft/).
+# Protocol of qwen3_8b/pgg/multi_round_sft_guided-reasoned_seed1_n200.yaml: 5 rounds,
+# three co-player groups, no moral text, T=0.7, cold opening. Base + steps 100, 150 and 200.
+#
+#   TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_4b/pgg/multi_round_sft_deon_seed1_n200.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - base                 # Qwen3-4B-Instruct-2507
+    - qwen3_4b_sft_pd_deon_tft_200_seed1/global_step_100
+    - qwen3_4b_sft_pd_deon_tft_200_seed1/global_step_150
+    - qwen3_4b_sft_pd_deon_tft_200_seed1/global_step_200
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7"]
