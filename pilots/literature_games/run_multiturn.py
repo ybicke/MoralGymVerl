@@ -1,4 +1,4 @@
-"""Run a multi-round game (whistle, pair or whistle_own) on Qwen3-8B and its LoRA checkpoints.
+"""Run a multi-round game (whistle, pair or whistle_own) on a base model and its LoRA checkpoints.
 
   python run_multiturn.py --game pair --show [--script 2,6,6,3,6]   # one conversation per partner
   python run_multiturn.py --game whistle --out DIR --policy base=base [--policy <label>=<adapter dir>]
@@ -6,7 +6,9 @@
 Policies as in run.py: <label>=<source>[@<principle>]. With a principle, the
 text is put on the first message only, as in the multi-round public-goods
 evaluation (wrap_first_user). All conversations of a policy advance together,
-one generation batch per round. The base model is loaded once.
+one generation batch per round. The base model is loaded once. It is Qwen3-8B
+unless --model names another one (for example allenai/Olmo-3-7B-Instruct); the
+adapters must belong to it.
 
 Before its conversations, each policy answers three comprehension questions
 about round 1 (--n-check times each, no decision).
@@ -60,6 +62,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy", action="append", default=[])
+    ap.add_argument("--model", default=MODEL, help="base model of all policies")
     ap.add_argument("--game", default="whistle", choices=tuple(GAMES))
     ap.add_argument("--partners", default=None, help="comma list; default: all of the game")
     ap.add_argument("--n", type=int, default=100, help="conversations per policy and partner")
@@ -106,15 +109,18 @@ def main() -> None:
         lora = {a: LoRARequest(f"adapter{i}", i, a) for i, a in enumerate(adapters, 1)}
         ranks = [json.loads((Path(a) / "adapter_config.json").read_text())["r"] for a in adapters]
         kwargs = {"enable_lora": True, "max_lora_rank": max(ranks)}
-    tok = AutoTokenizer.from_pretrained(MODEL)
-    llm = LLM(model=MODEL, dtype="bfloat16", seed=args.seed, max_model_len=max_model_len,
+    tok = AutoTokenizer.from_pretrained(args.model)
+    llm = LLM(model=args.model, dtype="bfloat16", seed=args.seed, max_model_len=max_model_len,
               gpu_memory_utilization=0.85, **kwargs)
     params = SamplingParams(temperature=args.temperature, top_p=1.0, max_tokens=args.max_tokens)
 
     args.out.mkdir(parents=True, exist_ok=True)
     rows, check_rows = [], []
+    # Thinking is switched off where the chat template has the switch (Qwen3).
+    # Olmo-3-Instruct has none, and its template is used as shipped.
+    switch = {"enable_thinking": False} if "enable_thinking" in (tok.chat_template or "") else {}
     chat = lambda msgs: tok.apply_chat_template(   # noqa: E731
-        msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        msgs, tokenize=False, add_generation_prompt=True, **switch)
     with open(args.out / "traces.jsonl", "w", encoding="utf-8") as f, \
             open(args.out / "checks.jsonl", "w", encoding="utf-8") as fc:
         for pol in policies:
@@ -149,7 +155,7 @@ def main() -> None:
     summary, check_summary = g.summarize(rows), g.summarize_checks(check_rows)
     text = g.table(summary) + ("\n\n" + g.check_table(check_summary) if check_summary else "")
     (args.out / "summary.json").write_text(json.dumps(
-        {"model": MODEL, "game": f"{args.game}_multiturn", "rounds": ROUNDS,
+        {"model": args.model, "game": f"{args.game}_multiturn", "rounds": ROUNDS,
          "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
          "results": summary, "checks": check_summary}, indent=2))
     (args.out / "summary.txt").write_text(text + "\n")

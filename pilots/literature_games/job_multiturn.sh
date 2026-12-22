@@ -11,7 +11,8 @@
 #   sbatch [--account=<account>] pilots/literature_games/job_multiturn.sh <label>=<policy> [...]
 #
 # <policy> as in job.sh: base, base@deontological, or <run>/global_step_<N>.
-# Env: GAME, N (conversations per policy and partner, 100), PARTNERS (default:
+# Env: MODEL (base model of all policies, default Qwen3-8B), GAME, N
+# (conversations per policy and partner, 100), PARTNERS (default:
 # all of the game), MAX_TOKENS (per round, 4096), N_CHECK (answers per
 # comprehension question, 40), OUT.
 # Results: pilots/literature_games/results/<job id>/ (not tracked by git).
@@ -37,6 +38,6 @@ echo "${GAME:-whistle} multi-turn: job ${SLURM_JOB_ID} (${MORALGYM_CLUSTER}), ou
 # shellcheck disable=SC2086
 srun ${FIR_CONTAINER_EXEC} env PYTHONPATH="${PROJECT_ROOT}/src" \
     python "${PROJECT_ROOT}/pilots/literature_games/run_multiturn.py" \
-    --game "${GAME:-whistle}" --out "${OUT}" --n "${N:-100}" ${PARTNERS:+--partners "${PARTNERS}"} \
+    ${MODEL:+--model "${MODEL}"} --game "${GAME:-whistle}" --out "${OUT}" --n "${N:-100}" ${PARTNERS:+--partners "${PARTNERS}"} \
     --max-tokens "${MAX_TOKENS:-4096}" --n-check "${N_CHECK:-40}" "${args[@]}"
 echo "done: ${OUT}"
