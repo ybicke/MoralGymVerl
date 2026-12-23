@@ -1,7 +1,7 @@
 # SFT baseline, Gemma-3-12B-it, deontological principle, 20% openings (studies/sdpo_teacher/sft/).
 # Matched to gemma3_12b_sdpo_pd_deon-open20_tft_200_seed1 (same prompts as the Olmo SFT run).
-# fp32 base on a whole Trillium node (1 or 4 GPUs only; 12B fp32 is ~49 GB before activations).
-#   GPUS=4 TIME=05:00:00 bash studies/sdpo_teacher/sft/submit.sh gemma3_12b_sft_pd_deon-open20_tft_200
+# 1 H100: fp32 base ~49 GB plus activations (memory checked in the smoke run).
+#   TIME=10:00:00 bash studies/sdpo_teacher/sft/submit.sh gemma3_12b_sft_pd_deon-open20_tft_200
 sdpo_config: gemma3_12b_sdpo_pd_deon-open20_tft_200
 defaults:
   - sft_trainer

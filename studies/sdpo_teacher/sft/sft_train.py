@@ -164,6 +164,10 @@ class StudySFTTrainer(base.FSDPSFTTrainer):
 
     def _build_model_optimizer(self):
         super()._build_model_optimizer()
+        # The loss reads config.vocab_size; Gemma-3 keeps it in text_config.
+        cfg = self.model.config
+        if not hasattr(cfg, "vocab_size"):
+            cfg.vocab_size = cfg.text_config.vocab_size
         if self.config.model.strategy != "fsdp2":
             raise ValueError("the adapter export below reads FSDP2 parameter names; "
                              "set model.strategy: fsdp2")
