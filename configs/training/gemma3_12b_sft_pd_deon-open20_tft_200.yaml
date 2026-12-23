@@ -1,7 +1,7 @@
 # SFT baseline, Gemma-3-12B-it, deontological principle, 20% openings (studies/sdpo_teacher/sft/).
 # Matched to gemma3_12b_sdpo_pd_deon-open20_tft_200_seed1 (same prompts as the Olmo SFT run).
-# 1 H100: fp32 base ~49 GB plus activations (memory checked in the smoke run).
-#   TIME=10:00:00 bash studies/sdpo_teacher/sft/submit.sh gemma3_12b_sft_pd_deon-open20_tft_200
+# 1 H100, micro-batches trimmed to their longest sample (smoke: 76 s/step vs 202 s padded, same loss).
+#   ACCOUNT=rrg-zhijing TIME=08:00:00 bash studies/sdpo_teacher/sft/submit.sh gemma3_12b_sft_pd_deon-open20_tft_200
 sdpo_config: gemma3_12b_sdpo_pd_deon-open20_tft_200
 defaults:
   - sft_trainer
@@ -9,7 +9,7 @@ defaults:
 
 data:
   train_batch_size: 256
-  micro_batch_size_per_gpu: 2   # 262k vocabulary: large logits, as in the SDPO config
+  micro_batch_size_per_gpu: 4   # trimmed, so typically 4 x ~600 tokens
   # data files are set by sft_job.sh; prompt + up to 2048 answer tokens.
   max_length: 3072
 
@@ -39,6 +39,7 @@ trainer:
   total_training_steps: 200
   save_freq: 10
   test_freq: -1            # validation once, after the last step
+  padding: trim            # sft_train.py; samples are ~450 tokens, max_length 3072
   seed: 1
   logger: [console, wandb]
   # no base-model shards; the adapter is saved by sft_train.py
