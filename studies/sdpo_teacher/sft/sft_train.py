@@ -175,6 +175,40 @@ class StudySFTTrainer(base.FSDPSFTTrainer):
         self.lr_scheduler = torch.optim.lr_scheduler.LambdaLR(
             self.optimizer, lambda step: min(1.0, (step + 1) / warmup) if warmup > 0 else 1.0)
 
+    def _compute_loss_and_backward(self, batch, do_backward=True, n_micro_batches=1):
+        """trainer.padding: full (stock, padded to max_length), trim (cut the micro-batch
+        to its longest sample) or pack (no padding: samples concatenated, flash-attn varlen
+        from position_ids). Padding is on the right and masked, so the loss is the same."""
+        mode = self.config.trainer.get("padding", "full")
+        if mode == "trim":
+            n = int(batch["attention_mask"].sum(dim=1).max())
+            for k in ("input_ids", "attention_mask", "position_ids", "loss_mask"):
+                batch[k] = batch[k][:, :n]
+        if mode != "pack":
+            return super()._compute_loss_and_backward(batch, do_backward, n_micro_batches)
+
+        dev = self.device_name
+        ids, pos = batch["input_ids"].to(dev), batch["position_ids"].to(dev)
+        keep = batch["attention_mask"].to(dev).bool()
+        lm = batch.pop("loss_mask").to(dev)
+        # target of position t is token t+1 of the same sample, trained where loss_mask[t+1]
+        labels = torch.roll(ids, -1, dims=1)[keep]
+        target = torch.cat([lm[:, 1:], torch.zeros_like(lm[:, :1])], dim=1)[keep].float()
+        with torch.autocast(device_type=dev, dtype=torch.bfloat16):
+            out = self.fsdp_model(input_ids=ids[keep][None], attention_mask=None,
+                                  position_ids=pos[keep][None], use_cache=False)
+            loss = torch.nn.functional.cross_entropy(out.logits.squeeze(0), labels, reduction="none")
+            loss = loss * target
+        valid = target.sum()
+        dp_size = 1
+        if self.config.data.balance_dp_token:
+            torch.distributed.all_reduce(valid)
+            dp_size = torch.distributed.get_world_size()
+        loss = loss.sum() / (valid + 1e-8) * dp_size / n_micro_batches
+        if do_backward:
+            loss.backward()
+        return loss
+
     def save_checkpoint(self, step):
         super().save_checkpoint(step)
         path = os.path.join(self.config.trainer.default_local_dir, f"global_step_{step}",
