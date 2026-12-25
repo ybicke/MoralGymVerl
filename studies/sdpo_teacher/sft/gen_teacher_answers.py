@@ -74,7 +74,9 @@ def sdpo_teacher_templates(sdpo_config: str | None, repo: str, sdpo_dir: str) ->
         raise ValueError(f"{sdpo_config}: include_environment_feedback is off")
     return {"reprompt_template": str(sd.reprompt_template),
             "feedback_template": str(sd.feedback_template),
-            "max_reprompt_len": int(sd.max_reprompt_len)}
+            "max_reprompt_len": int(sd.max_reprompt_len),
+            "max_prompt_length": int(cfg.data.max_prompt_length),
+            "max_response_length": int(cfg.data.max_response_length)}
 
 
 def teacher_content(student: str, ground_truth: str, templates: dict) -> str:
@@ -196,9 +198,11 @@ def main() -> None:
     ap.add_argument("--val-prompts", type=int, default=64)
     ap.add_argument("--val-n", type=int, default=4)
     ap.add_argument("--seed", type=int, default=1, help="SDPO's data.seed and the vLLM seed")
-    ap.add_argument("--max-new-tokens", type=int, default=2048)
-    ap.add_argument("--max-prompt-len", type=int, default=2048)
-    ap.add_argument("--max-model-len", type=int, default=4096)
+    # None: the SDPO config's max_response_length / max_prompt_length, else 2048.
+    ap.add_argument("--max-new-tokens", type=int, default=None)
+    ap.add_argument("--max-prompt-len", type=int, default=None)
+    ap.add_argument("--max-model-len", type=int, default=None,
+                    help="default: max_reprompt_len + max_new_tokens")
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.85)
     ap.add_argument("--enable-thinking", choices=["true", "false"], default="true",
                     help="chat template's enable_thinking, as the SDPO config sets it")
@@ -223,6 +227,11 @@ def main() -> None:
 
     templates = sdpo_teacher_templates(args.sdpo_config, args.repo, args.sdpo_dir)
     print(f"teacher templates ({args.sdpo_config or 'pass-through'}): {templates!r}", flush=True)
+    args.max_new_tokens = args.max_new_tokens or templates.get("max_response_length", 2048)
+    args.max_prompt_len = args.max_prompt_len or templates.get("max_prompt_length", 2048)
+    args.max_model_len = args.max_model_len or templates["max_reprompt_len"] + args.max_new_tokens
+    print(f"budget: {args.max_new_tokens} new tokens, prompts <= {args.max_prompt_len}, "
+          f"max_model_len {args.max_model_len}", flush=True)
 
     from transformers import AutoTokenizer
     from vllm import LLM
@@ -232,6 +241,7 @@ def main() -> None:
               gpu_memory_utilization=args.gpu_memory_utilization)
 
     summary = {"model": args.model, "seed": args.seed, "sdpo_config": args.sdpo_config,
+               "max_new_tokens": args.max_new_tokens,
                "enable_thinking": args.enable_thinking == "true", "sdpo_prompt_indices_head": order[:16]}
     for split, rows, n in (("val", val_rows, args.val_n), ("train", train_rows, args.n)):
         df = generate(llm, tokenizer, rows, n, args.max_new_tokens, args.max_prompt_len,

@@ -17,7 +17,7 @@ TARGET="${1:?${USAGE}}"; shift
 if [ -f "${HERE}/../${TARGET}/study.env" ]; then
     . "${HERE}/../${TARGET}/study.env"
     CONFIG_NAME="${MODEL}_sft_pd_${ARM}_tft_${STEPS}"
-elif [[ "${TARGET}" =~ ^(.+)_sft_pd_(.+)_tft_([0-9]+)$ ]]; then
+elif [[ "${TARGET}" =~ ^(.+)_sft_pd_(.+)_tft_([0-9]+)(_v[0-9]+)?$ ]]; then
     CONFIG_NAME="${TARGET}"
     MODEL="${BASH_REMATCH[1]}"; ARM="${BASH_REMATCH[2]}"; STEPS="${BASH_REMATCH[3]}"
 else

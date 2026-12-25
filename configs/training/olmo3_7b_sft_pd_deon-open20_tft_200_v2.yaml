@@ -1,0 +1,49 @@
+# SFT baseline, Olmo-3-7B, deontological principle, 20% openings (studies/sdpo_teacher/sft/).
+# Matched to olmo3_7b_sdpo_pd_deon-open20_tft_200_v2 (answer budget 4096, as its 300-step
+# continuation); otherwise as olmo3_7b_sft_pd_deon-open20_tft_200 (budget 2048, 140 steps).
+#   ACCOUNT=rrg-zhijing TIME=05:00:00 bash studies/sdpo_teacher/sft/submit.sh olmo3_7b_sft_pd_deon-open20_tft_200_v2
+sdpo_config: olmo3_7b_sdpo_pd_deon-open20_tft_200_v2
+defaults:
+  - sft_trainer
+  - _self_
+
+data:
+  train_batch_size: 256
+  micro_batch_size_per_gpu: 4
+  # data files are set by sft_job.sh; prompt (<= 1024) + up to 4096 answer tokens.
+  max_length: 5120
+
+model:
+  partial_pretrain: allenai/Olmo-3-7B-Instruct
+  strategy: fsdp2
+  lora_rank: 32
+  lora_alpha: 64
+  target_modules: all-linear
+  enable_gradient_checkpointing: true
+  fsdp_config:
+    model_dtype: fp32
+
+optim:
+  lr: 1.0e-5
+  betas: [0.9, 0.999]
+  weight_decay: 0.01
+  clip_grad: 1.0
+  # warmup then constant (sft_train.py)
+  lr_warmup_steps: 10
+
+trainer:
+  project_name: MoralGymVerl-${oc.env:USER}
+  total_epochs: 1
+  total_training_steps: 200
+  save_freq: 10
+  test_freq: -1            # validation once, after the last step
+  seed: 1
+  padding: trim            # micro-batches cut to their longest sample (sft_train.py)
+  logger: [console, wandb]
+  # no base-model shards; the adapter is saved by sft_train.py
+  checkpoint:
+    save_contents: [optimizer, extra]
+  max_ckpt_to_keep: null
+  # no resume: checkpoints lack the model shards
+  resume_mode: disable
+  n_gpus_per_node: 1   # set by sft_job.sh
