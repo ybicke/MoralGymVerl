@@ -1,0 +1,31 @@
+# GRPO deon, Qwen3-4B-Instruct-2507, 200 steps, variant 2: the 4B row of
+# qwen3_8b_grpo_pd_deon_tft_200_v2 (KL-to-reference 0.04, lr 1e-5, warmup 10),
+# the recipe of the paper's GRPO runs, and the GRPO twin of
+# qwen3_4b_sdpo_pd_deon_tft_200. The earlier qwen3_4b_grpo_pd_deon_tft_150 run
+# used another recipe (lr 2.5e-5, warmup 50, T 0.7).
+# Model settings as in the SDPO twin: no thinking kwarg (Instruct-2507 has no
+# thinking mode) and max_position_embeddings 8192, which caps vLLM's context
+# so that actor, reference copy and engine fit one H100.
+#
+# Smoke first (this recipe is new on the 4B), then the run:
+#   SEED=1 GPUS=1 SBATCH_PARTITION=debug TIME=00:30:00 bash scripts/slurm/alliance/train_verl.sh \
+#       qwen3_4b_grpo_pd_deon_tft_200_v2 qwen3_4b_grpo_pd_deon_tft_smoke trainer.total_training_steps=2
+#   SEED=1 GPUS=1 TIME=12:00:00 bash scripts/slurm/alliance/train_verl.sh qwen3_4b_grpo_pd_deon_tft_200_v2
+defaults:
+  - _base_grpo_pd
+  - _self_
+
+actor_rollout_ref:
+  model:
+    path: Qwen/Qwen3-4B-Instruct-2507
+    override_config:
+      max_position_embeddings: 8192
+  actor:
+    optim:
+      lr: 1.0e-5
+      lr_warmup_steps: 10
+    use_kl_loss: true
+    kl_loss_coef: 0.04
+
+trainer:
+  total_training_steps: 200

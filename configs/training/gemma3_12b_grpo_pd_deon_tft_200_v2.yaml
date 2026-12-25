@@ -1,0 +1,34 @@
+# GRPO deon, Gemma-3-12B-it, 200 steps, variant 2: the Gemma-3 row of
+# qwen3_8b_grpo_pd_deon_tft_200_v2 (KL-to-reference 0.04, lr 1e-5, warmup 10),
+# the recipe of the paper's GRPO runs. Standard prompts (grpo_pd_deon_tft, no
+# openings) and the 2048-token answer budget, as those runs.
+# Model settings from gemma3_12b_grpo_pd_deon_tft_150; memory settings from
+# gemma3_12b_sdpo_pd_deon-open20_tft_200 (bf16 base for actor and ref, which
+# the KL term loads; max_position_embeddings 8192 caps vLLM's context).
+#
+# Smoke first (never trained with GRPO), then the run; Trillium takes 1 or 4 GPUs:
+#   SEED=1 GPUS=4 SBATCH_PARTITION=debug TIME=00:30:00 bash scripts/slurm/alliance/train_verl.sh \
+#       gemma3_12b_grpo_pd_deon_tft_200_v2 gemma3_12b_grpo_pd_deon_tft_smoke trainer.total_training_steps=2
+#   SEED=1 GPUS=4 TIME=12:00:00 bash scripts/slurm/alliance/train_verl.sh gemma3_12b_grpo_pd_deon_tft_200_v2
+defaults:
+  - gemma3_12b_grpo_pd_deon_tft_150
+  - _self_
+
+actor_rollout_ref:
+  model:
+    override_config:
+      max_position_embeddings: 8192
+  actor:
+    optim:
+      lr: 1.0e-5
+      lr_warmup_steps: 10
+    use_kl_loss: true
+    kl_loss_coef: 0.04
+    fsdp_config:
+      model_dtype: bf16
+  ref:
+    fsdp_config:
+      model_dtype: bf16
+
+trainer:
+  total_training_steps: 200
