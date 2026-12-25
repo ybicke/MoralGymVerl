@@ -2,7 +2,7 @@
 
 Separate from base.py so the import graph stays a DAG:
 base <- classic_games/pgg_game <- registry <- prompts/episode/rewards.
-The three classic game_types share one stateless ClassicGame instance;
+The classic game_types share one stateless ClassicGame instance;
 a new paradigm registers its implementation here and nowhere else.
 """
 
@@ -19,6 +19,7 @@ GAMES = {
     "prisoners_dilemma": _CLASSIC,
     "stag_hunt": _CLASSIC,
     "chicken": _CLASSIC,
+    "harmony": _CLASSIC,
     "public_goods": _PGG,
 }
 

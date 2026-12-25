@@ -121,6 +121,7 @@ _GAMES = (
     "prisoners_dilemma",
     "stag_hunt",
     "chicken",
+    "harmony",
     "bach_or_stravinsky",
     "defective_coordination",
 )
@@ -137,6 +138,7 @@ MORAL_MAX: Dict[str, Dict[str, Optional[float]]] = {
         "prisoners_dilemma": 6.0,
         "stag_hunt": 8.0,
         "chicken": 5.0,
+        "harmony": 8.0,
         "bach_or_stravinsky": 5.0,
         "defective_coordination": 8.0,
     },

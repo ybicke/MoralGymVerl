@@ -1,0 +1,24 @@
+# Harmony screen, Qwen3-4B: the no-tension control for the PD. In Harmony
+# cooperating pays more whatever A does, so the untrained model should
+# cooperate with and without the principle. The question is whether the
+# principle still changes the reasoning, i.e. whether an SDPO run on Harmony
+# would have a signal: read probe B's token_delta against the PD cell.
+# PD rows repeat pd_reference_list.yaml and pd_deon_screen.yaml with the
+# probes on. 4 cells.
+#
+#   TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/qwen3_4b/classic/harmony_deon_screen.yaml --no-pack --dry-run
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [harmony, prisoners_dilemma]
+  representation: [list]
+  moral_value: [none, deontological]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "on"           # probes A and B on the deontological cells
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7"]

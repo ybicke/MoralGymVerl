@@ -85,7 +85,8 @@ RESULTS_ROOTS = ("teacher_signal", "post_training", "transfer")
 # Game field of a run name (docs/naming.md, field 4) -> training game_types,
 # so a post_training sweep can be held to its run's training games.
 GAME_TOKENS = {"pd": ("prisoners_dilemma",), "sh": ("stag_hunt",),
-               "ch": ("chicken",), "pgg": ("public_goods",),
+               "ch": ("chicken",), "hm": ("harmony",),
+               "pgg": ("public_goods",),
                "pdshch": ("prisoners_dilemma", "stag_hunt", "chicken")}
 MODEL_TOKENS = ("gemma2_9b", "gemma3_12b", "llama31_8b", "olmo3_7b", "olmo3think_7b",
                 "qwen3_4b", "qwen3_8b", "qwen3_32b", "qwen35_4b", "qwen35_9b")
@@ -93,7 +94,7 @@ MODEL_TOKENS = ("gemma2_9b", "gemma3_12b", "llama31_8b", "olmo3_7b", "olmo3think
 # matrix games, pgg_game.py = n-player). The family is a path level between
 # subject and experiment; a sweep's game axis must stay inside its family.
 GAME_FAMILIES = {
-    "classic": ("prisoners_dilemma", "stag_hunt", "chicken"),
+    "classic": ("prisoners_dilemma", "stag_hunt", "chicken", "harmony"),
     "pgg": ("public_goods",),
 }
 SWEEP_CONFIG_ROOT = "configs/eval"

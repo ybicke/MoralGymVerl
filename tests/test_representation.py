@@ -166,3 +166,13 @@ def test_dataset_mixed_games_refuse_one_shared_payoff_block():
     }
     with pytest.raises(ValueError, match="no block for"):
         _sample_config_from_yaml(cfg)
+
+
+def test_harmony_has_no_temptation():
+    """Cooperating pays more against either move, fixed and sampled."""
+    from moralgym_verl.game.classic_games import FIXED_PAYOFFS, sample_payoffs
+    import random
+    draws = [sample_payoffs("harmony", rng=random.Random(i)) for i in range(50)]
+    p = FIXED_PAYOFFS["harmony"]
+    for T, R, P, S in draws + [(p["T"], p["R"], p["P"], p["S"])]:
+        assert R > T and S > P

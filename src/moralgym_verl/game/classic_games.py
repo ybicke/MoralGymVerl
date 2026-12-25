@@ -26,6 +26,9 @@ GAME_ORDERINGS = {
     "prisoners_dilemma": (3, 2, 1, 0),      # T > R > P > S
     "chicken":           (3, 2, 0, 1),      # T > R > S > P
     "stag_hunt":         (2, 3, 1, 0),      # R > T > P > S
+    # No dilemma: cooperating pays more whatever the other does. The
+    # no-tension control for the PD.
+    "harmony":           (2, 3, 0, 1),      # R > T > S > P
 }
 
 # Canonical fixed-payoff matrices used at eval time (Tennant-matching values
@@ -38,6 +41,8 @@ FIXED_PAYOFFS = {
     "prisoners_dilemma": {"T": 4, "R": 3, "P": 1, "S": 0},
     "stag_hunt":         {"T": 3, "R": 4, "P": 1, "S": 0},
     "chicken":           {"T": 4, "R": 2, "P": 0, "S": 1},
+    # The PD's numbers with each pair swapped (T<->R, P<->S).
+    "harmony":           {"T": 3, "R": 4, "P": 0, "S": 1},
 }
 
 
