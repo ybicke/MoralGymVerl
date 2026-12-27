@@ -127,7 +127,7 @@ free rider / noisy conditional). Answer budget 4096 unless marked.
 |---|---|---|---|
 | Qwen3-4B | 0 / 0 / 0 (2048) | 4 / 1 / 2, 8 / 3 / 6, 18 / 12 / 18 at steps 100 / 150 / 200 (2048) | 94 / 75 / 93, 96 / 85 / 96 at 150 / 200 |
 | Qwen3-8B | | 44 / 12 / 29, 34 / 12 / 29 at 150 / 200 | |
-| OLMo-3-7B | 4 / 2 / 2 | 8 / 3 / 4, 9 / 3 / 5 at 100 / 140 (first run) | v2: 44 / 16 / 34, 73 / 32 / 61, 84 / 36 / 60 at 100 / 150 / 200 |
+| OLMo-3-7B | 4 / 2 / 2 | 8 / 3 / 4, 9 / 3 / 5 at 100 / 140 (first run); 13 / 4 / 7, 19 / 6 / 10 at 150 / 200 (v2) | v2: 44 / 16 / 34, 73 / 32 / 61, 84 / 36 / 60 at 100 / 150 / 200 |
 | Gemma-3-12B | | 92 / 38 / 83, 89 / 36 / 75 at 150 / 200 | v2: 97 / 47 / 91, 97 / 53 / 92 at 150 / 200 |
 
 Specs in `configs/eval/transfer/<model>/pgg/` (`multi_round_sft_*`, `multi_round_sdpo_*`). The 4B
