@@ -1,0 +1,24 @@
+# Live play in the public-goods game of qwen3_4b_sdpo_pd_deon_tft_200_seed1
+# (SDPO, EMA teacher at rate 0.01, JSD), step 100. Completes
+# multi_round_sdpo_deon_seed1_s150-200_n200_tok4096.yaml with the step the
+# frozen-teacher runs of the teacher study were evaluated at
+# (studies/sdpo_teacher/qwen3_4b_deon/README.md). Same settings: 5 rounds,
+# three co-player groups, no moral text, T=0.7, 4096 tokens.
+#
+#   TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_4b/pgg/multi_round_sdpo_deon_seed1_s100_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - qwen3_4b_sdpo_pd_deon_tft_200_seed1/global_step_100
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]

@@ -1,0 +1,24 @@
+# Live play in the public-goods game of qwen3_4b_sdpo_pd_deon-frozenteacher-fwdkl_tft_150_seed1
+# (SDPO, frozen teacher, forward KL), step 130: just after the JSD runs start to cooperate in PD training
+# (steps 110 to 130; the KL runs switch at 70 to 80). Part of the SDPO teacher
+# study on the plain principle (studies/sdpo_teacher/qwen3_4b_deon/README.md).
+# Settings of the step 100 and 150 cells: 5 rounds, three co-player groups, no
+# moral text, T=0.7, 4096 tokens.
+#
+#   TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_4b/pgg/multi_round_sdpo_deon-frozenteacher-fwdkl_seed1_s130_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - qwen3_4b_sdpo_pd_deon-frozenteacher-fwdkl_tft_150_seed1/global_step_130
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]
