@@ -132,7 +132,7 @@ free rider / noisy conditional). Answer budget 4096 unless marked.
 
 Specs in `configs/eval/transfer/<model>/pgg/` (`multi_round_sft_*`, `multi_round_sdpo_*`). The 4B
 SFT step-150 traces use principle language in 46% of answers (base 0.2%) but mostly reason their
-way to defecting. OLMo v2 SFT: `multi_round_sft_open20-v2_seed1_s100-200_n200_tok4096.yaml`.
+way to defecting. OLMo v2 SFT (steps 150 / 200): `multi_round_sft_open20-v2_seed1_s100-200_n200_tok4096.yaml`.
 
 An earlier guided-text 4B run was dropped (2026-12-13) after three smokes
 (`../qwen3_4b/README.md`, section 5).
