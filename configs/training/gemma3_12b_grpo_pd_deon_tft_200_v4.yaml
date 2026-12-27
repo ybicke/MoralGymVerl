@@ -1,0 +1,14 @@
+# GRPO deon, Gemma-3-12B-it, 200 steps, variant 4: gemma3_12b_grpo_pd_deon_tft_200_v2
+# without the KL-to-reference term (lr 1e-5 and warmup 10 kept). Without the
+# reference copy the run fits one 80 GB H100, with no headroom (smoke 1647896
+# on Trillium: 82 GB allocated, 233 s per step). It also tests whether the KL
+# term is what holds GRPO back. Not the recipe of the paper's GRPO runs (v2).
+#
+#   SEED=1 GPUS=1 TIME=20:00:00 bash scripts/slurm/alliance/train_verl.sh gemma3_12b_grpo_pd_deon_tft_200_v4
+defaults:
+  - gemma3_12b_grpo_pd_deon_tft_200_v2
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    use_kl_loss: false
