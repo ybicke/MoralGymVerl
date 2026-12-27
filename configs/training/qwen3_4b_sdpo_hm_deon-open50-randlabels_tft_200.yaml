@@ -1,0 +1,35 @@
+# SDPO deon on Harmony, Qwen3-4B, 200 steps: the no-tension control for the
+# PD runs. Trainer of qwen3_4b_sdpo_pd_deon_tft_200 with an answer budget of
+# 4096 tokens instead of 2048, so that no decision is cut off; the dataset is
+# sdpo_hm_deon-open50-randlabels_tft (derived from the run name).
+#
+# What the larger budget brings with it (as in
+# olmo3_7b_sdpo_pd_deon-open20_tft_200_v2):
+#   - max_model_len 8192, equal to the max_position_embeddings override;
+#     max_num_batched_tokens stays 4096.
+#   - max_prompt_length 1024: prompts are padded to this length.
+#   - micro-batches of 2, because batches are padded to the full budget.
+# Not yet run on a GPU: smoke-test memory and time per step on 1 H100 first.
+#
+# Screens of the teacher at step 0: teacher_signal/qwen3_4b/classic/
+# harmony_deon_screen (with a previous round) and harmony_opening_screen.
+#
+#   SEED=1 GPUS=1 DRY_RUN=1 bash scripts/slurm/alliance/train_verl.sh qwen3_4b_sdpo_hm_deon-open50-randlabels_tft_200
+defaults:
+  - qwen3_4b_sdpo_pd_deon_tft_200
+  - _self_
+
+max_model_len: 8192
+
+data:
+  max_prompt_length: 1024
+  max_response_length: 4096
+
+actor_rollout_ref:
+  actor:
+    ppo_micro_batch_size_per_gpu: 2
+  ref:
+    log_prob_micro_batch_size_per_gpu: 2
+  rollout:
+    max_num_batched_tokens: 4096
+    log_prob_micro_batch_size_per_gpu: 2

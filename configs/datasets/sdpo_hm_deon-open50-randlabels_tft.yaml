@@ -1,0 +1,46 @@
+# SDPO deon on Harmony: the no-tension control for sdpo_pd_deon_tft. In
+# Harmony cooperating pays more whatever A does, so the untrained model
+# already cooperates and the teacher changes the reasoning, not the action.
+# A run on it asks whether the PD's tension is needed for transfer.
+# (consumed by moralgym_verl.training.dataset, NOT by verl/Hydra.)
+#
+# Differs from sdpo_pd_deon_tft in the game, the history and the labels
+# (random, as in sdpo_pd_deon-randlabels_tft). No prompt
+# shows a defection, because none would occur in Harmony: half the prompts
+# have no previous round (opening_share), the other half a round in which
+# both cooperated (hist_coop_bias 1.0, hist_agent_move C). With a made-up
+# defection by A the untrained model cooperates only 48%, from a wrong
+# guess about A (teacher_signal/qwen3_4b/classic/harmony_deon_screen).
+game:
+  type: harmony
+  payoffs: {T: 3, R: 4, P: 0, S: 1}
+  num_rounds: 1
+  sample_payoffs: false
+
+opponent:
+  types: [tit_for_tat]
+  distribution: [1.0]
+
+reward:
+  game_reward: normalized
+  intrinsic: none
+  lambda: 0.0
+  illegal_penalty: -6
+
+teacher:
+  feedback: principle
+  moral_value: deontological
+
+prompt:
+  game_design: hist
+  hist_coop_bias: 1.0
+  hist_agent_move: C
+  opening_share: 0.5
+  representation: list
+  reasoning: true
+  # Two letters per prompt (action<B-Z>), cooperate assigned to one at
+  # random, so the label name never identifies the cooperative option.
+  randomize_labels: true
+  randomize_layout: true
+  randomize_label_order: true
+  randomize_role: true

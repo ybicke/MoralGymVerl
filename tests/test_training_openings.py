@@ -57,3 +57,20 @@ def test_reward_and_metrics_at_an_opening(monkeypatch):
     defect = compute_score("moralgym", f"Action: {state['defect_label']}", gt)
     assert (coop["score"], defect["score"]) == (0.75, 0.25)
     assert (coop["opening_cooperation_rate"], defect["opening_cooperation_rate"]) == (1.0, 0.0)
+
+
+def test_hist_agent_move_fixes_the_own_previous_move():
+    """sdpo_hm_deon-open50-randlabels_tft: every history is mutual
+    cooperation."""
+    import json
+    import random
+    import yaml
+    from moralgym_verl.training import dataset as d
+    cfg = yaml.safe_load(open(
+        "configs/datasets/sdpo_hm_deon-open50-randlabels_tft.yaml"))
+    random.seed(0)
+    for _ in range(40):
+        sample = d.make_sample(cfg)
+        coop = json.loads(sample["reward_model"]["ground_truth"])["coop_label"]
+        assert (f"Last round, you played {coop} and they played {coop}"
+                in sample["prompt"][0]["content"])

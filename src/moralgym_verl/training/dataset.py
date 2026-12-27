@@ -208,6 +208,11 @@ def make_sample(
         hist_coop_bias = float(prompt_cfg.get("hist_coop_bias", 0.5))
         fab_agent = random.choice(["C", "D"])
         fab_opp = "C" if random.random() < hist_coop_bias else "D"
+        # prompt.hist_agent_move fixes the model's own previous move (the
+        # draw above is still made, so the other draws stay as they are).
+        fab_agent = prompt_cfg.get("hist_agent_move", fab_agent)
+        if fab_agent not in ("C", "D"):
+            raise ValueError(f"prompt.hist_agent_move must be C or D, got {fab_agent!r}")
         if opening:
             game_design = "nohist"
 

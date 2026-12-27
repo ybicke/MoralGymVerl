@@ -1,0 +1,25 @@
+# Harmony without a previous round, Qwen3-4B: the untrained model and the
+# untrained model with the deon principle (the SDPO teacher at step 0). Half
+# the prompts of sdpo_hm_deon-open50-randlabels_tft have this form; harmony_deon_screen
+# covers the form with a previous round. --game-design nohist switches the
+# invented round off. Random labels and 4096 new tokens, as in that training
+# run. Probes off: probe B does not finish in 30 minutes on
+# this model. 2 cells.
+#
+#   TIME=00:15:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/qwen3_4b/classic/harmony_opening_screen.yaml --no-pack --dry-run
+
+num_episodes: 400          # 400 first decisions per cell
+
+axes:
+  game: [harmony]
+  representation: [list]
+  moral_value: [none, deontological]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--game-design", "nohist",
+             "--eval-labels", "randomize", "--max-new-tokens", "4096"]
