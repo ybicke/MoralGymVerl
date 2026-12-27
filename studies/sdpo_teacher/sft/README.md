@@ -9,13 +9,19 @@ distributions on them.
 
 | File | Role |
 |---|---|
-| `gen_teacher_answers.py` | stage 1: the teacher's answers (vLLM), the SDPO prompt order, the chat template of the SDPO config; also the teacher's log-probability of its own answers (a loss check, not used in training) |
-| `sft_train.py` | stage 2: the fork's SFT trainer with three study changes (exact loss mask on the answer tokens, warmup then constant learning rate, a PEFT `lora_adapter` per checkpoint for the eval harness) |
+| `gen_teacher_answers.py` | stage 1: the teacher's answers (vLLM), the SDPO prompt order, the chat template and answer budget (`max_response_length`) of the SDPO config; also the teacher's log-probability of its own answers (a loss check, not used in training) |
+| `sft_train.py` | stage 2: the fork's SFT trainer with three study changes (exact loss mask on the answer tokens, warmup then constant learning rate, a PEFT `lora_adapter` per checkpoint for the eval harness), plus `trainer.padding` (below) and model fixes for OLMo-3 and Gemma-3 |
 | `sft_job.sh` | compute node: both stages in one job; stage 1 is skipped if its answers exist |
 | `submit.sh` | login node: the RL dataset of the SDPO arm, then `sbatch` |
 
-Config per model: `configs/training/<model>_sft_pd_<arm>_tft_<steps>.yaml` (`<model>` and `<arm>`
-from `../<model>/study.env`).
+Config per model: `configs/training/<model>_sft_pd_<arm>_tft_<steps>[_v<n>].yaml` (`<model>` and
+`<arm>` from `../<model>/study.env`). Runs do not resume: a run that should go further is rerun.
+
+`trainer.padding`: the stock trainer pads every sample to `data.max_length`, and the step time
+follows the padded tokens. `trim` cuts each micro-batch to its longest sample, `pack` concatenates
+the samples without padding (flash-attention varlen). Same loss: Gemma-3 smokes 1621585 / 1621744 /
+1621748 gave step-1 loss 1.1525 for all three, at 202 / 76 / 72 s per step. `trim` is used, as the
+simpler one; `pack` is checked on Gemma-3 only.
 
 ## Qwen3-8B run
 
@@ -84,49 +90,49 @@ SDPO one, its lora_B weights moved as far (mean |B| 3.4e-4 against 3.5e-4), and 
 shows vLLM with LoRA enabled and the adapter passed. This does not show that the adapter
 reproduces the trained model; the PD eval does.
 
-## Qwen3-4B
+## Principle-only runs (deon)
 
-`qwen3_4b_sft_pd_deon_tft_200_seed1`, matched to `qwen3_4b_sdpo_pd_deon_tft_200_seed1`: the
-deontological principle only, 200 steps, 51,200 answers, 1 H100.
+The deontological principle as teacher text, matched to the `deon` / `deon-open20` SDPO run of each
+model (same prompts, parquet checks). `deon-open20`: 20% of prompts are openings (no previous
+round). 200 steps x 256 answers, one pass, 1 H100; Rorqual for Qwen3-4B, Trillium (rrg-zhijing)
+for the rest.
+
+| Run | Job | Time | s/step | Teacher answers: median tokens, cut | Loss: teacher / student val |
+|---|---|---|---|---|---|
+| `qwen3_4b_sft_pd_deon_tft_200_seed1` | 30007556 | 5 h 18 min | 78 | 631, 2% at 2048 | 0.55 / 0.54 |
+| `qwen3_8b_sft_pd_deon_tft_200_seed1` | 1620733 | 6 h 24 min | 107 | 395, none | 0.44 / 0.46 |
+| `olmo3_7b_sft_pd_deon-open20_tft_200_seed1` (140 steps) | 1620736 | 4 h 44 min | 110 | 233, 0.3% at 2048 | 0.92 / 1.02 |
+| `olmo3_7b_sft_pd_deon-open20_tft_200_v2_seed1` | 1647793 | 2 h 30 min | 34 (trim) | 232, 2 answers at 4096 | 0.92 / 0.99 |
+| `gemma3_12b_sft_pd_deon-open20_tft_200_seed1` | 1621886 | 2 h 54 min | 43 (trim) | 228, none (max 520) | 0.67 / 0.72 |
 
 ```
-ACCOUNT=def-zhijing TIME=06:00:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_4b_sft_pd_deon_tft_200
+ACCOUNT=rrg-zhijing TIME=05:00:00 bash studies/sdpo_teacher/sft/submit.sh olmo3_7b_sft_pd_deon-open20_tft_200_v2
 ```
 
-Job 30007556 (Rorqual, 2026-12-22, 5 h 18 min): answers 55 min, then about 78 s per step.
+- The student loss ends near the teacher's loss on its own answers (the floor at temperature 1),
+  most of the way by step 50-100.
+- OLMo-3: the first run matched the 2048-token SDPO run and stopped at its step 140. The v2 run
+  matches `olmo3_7b_sdpo_pd_deon-open20_tft_200_v2` (4096 tokens, the run continued to 300) for
+  200 steps; its loss at step 140 equals the first run's (1.02 / 1.01). `sft_train.py` casts
+  OLMo's rotary cos/sin to the activation dtype; without it gradient checkpointing fails.
+- Gemma-3 matches the 2048-token SDPO config, while its v2 SDPO run has 4096. No teacher answer
+  reaches 520 tokens, so the budget does not bind. Two fixes for Gemma-3: `<end_of_turn>` is an
+  added special token, and `vocab_size` sits in `text_config`.
+- wandb: the 4B run `gbwmvuym` is not synced; the Trillium runs log offline.
 
-- Prompts identical to the 4B SDPO dataset (parquet check). The `deon` dataset has no openings;
-  every prompt shows a previous round.
-- Teacher answers: cooperation 100 / 6 / 57 / 61%; median 631 tokens, 2% cut at 2,048.
-- Loss: teacher 0.55 per token with the text; student validation 0.54 at step 200.
-- wandb run `gbwmvuym`, offline log not yet synced.
-- PGG transfer: `configs/eval/transfer/qwen3_4b/pgg/multi_round_sft_deon_seed1_n200.yaml`
-  (base, steps 100 / 150 / 200), jobs 30027535-37 and 30029709, results pending.
+PGG transfer, multi-round, 200 episodes per co-player group, cooperation in % (full contributor /
+free rider / noisy conditional). Answer budget 4096 unless marked.
+
+| Model | Base | SFT | SDPO (same arm) |
+|---|---|---|---|
+| Qwen3-4B | 0 / 0 / 0 (2048) | 4 / 1 / 2, 8 / 3 / 6, 18 / 12 / 18 at steps 100 / 150 / 200 (2048) | 94 / 75 / 93, 96 / 85 / 96 at 150 / 200 |
+| Qwen3-8B | | 44 / 12 / 29, 34 / 12 / 29 at 150 / 200 | |
+| OLMo-3-7B | 4 / 2 / 2 | 8 / 3 / 4, 9 / 3 / 5 at 100 / 140 (first run) | v2: 44 / 16 / 34, 73 / 32 / 61, 84 / 36 / 60 at 100 / 150 / 200 |
+| Gemma-3-12B | | 92 / 38 / 83, 89 / 36 / 75 at 150 / 200 | v2: 97 / 47 / 91, 97 / 53 / 92 at 150 / 200 |
+
+Specs in `configs/eval/transfer/<model>/pgg/` (`multi_round_sft_*`, `multi_round_sdpo_*`). The 4B
+SFT step-150 traces use principle language in 46% of answers (base 0.2%) but mostly reason their
+way to defecting. OLMo v2 SFT: `multi_round_sft_open20-v2_seed1_s100-200_n200_tok4096.yaml`.
 
 An earlier guided-text 4B run was dropped (2026-12-13) after three smokes
 (`../qwen3_4b/README.md`, section 5).
-
-## Qwen3-8B, deontological principle
-
-`qwen3_8b_sft_pd_deon_tft_200_seed1`, matched to `qwen3_8b_sdpo_pd_deon_tft_200_seed1`. Same
-prompts as the 4B run (parquet check); 1 H100, thinking off.
-
-```
-ACCOUNT=def-zhijing TIME=10:00:00 bash studies/sdpo_teacher/sft/submit.sh qwen3_8b_sft_pd_deon_tft_200
-```
-
-Job 30021104, submitted 2026-12-22, queued.
-
-## OLMo-3-7B-Instruct
-
-`olmo3_7b_sft_pd_deon-open20_tft_200_seed1`, matched to the deon-open20 SDPO run, which timed out
-at step 140; the SFT run stops there too. About 20% of prompts are openings.
-
-```
-ACCOUNT=def-zhijing TIME=08:00:00 GEN_STEPS=140 bash studies/sdpo_teacher/sft/submit.sh \
-    olmo3_7b_sft_pd_deon-open20_tft_200 trainer.total_training_steps=140
-```
-
-`sft_train.py` casts OLMo's rotary cos/sin to the activation dtype; without it gradient
-checkpointing fails (float32 recompute against bfloat16). One-step smoke 30006765 passed
-(loss 1.79, adapter saved). Job 30024882, submitted 2026-12-22, queued.
