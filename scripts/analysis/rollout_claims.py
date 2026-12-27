@@ -69,7 +69,7 @@ def run_name(run_dir: Path) -> str:
     """The training run's name: the path part that names algorithm and arm,
     else the directory name (local copies sit in .../<run>/classic/...)."""
     for part in run_dir.expanduser().resolve().parts[::-1]:
-        if "_sdpo_" in part or "_grpo_" in part:
+        if "_sdpo_" in part or "_grpo_" in part or "_drgrpo_" in part:
             return part
     return run_dir.name
 

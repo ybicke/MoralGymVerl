@@ -1,0 +1,39 @@
+# grpo_pd_deon-open20_tft with random action labels: each prompt draws two
+# letters (action<B-Z>) and assigns cooperate to one at random, as in
+# sdpo_pd_deon-randlabels_tft. The label name then never identifies the
+# cooperative option; only the payoff lines do. 20% of the prompts have no
+# previous round (prompt.opening_share); reward_fn reads a missing previous
+# move as C. Reward table as in grpo_pd_deon_tft.
+# (consumed by moralgym_verl.training.dataset, NOT by verl/Hydra.)
+game:
+  type: prisoners_dilemma
+  payoffs: {T: 4, R: 3, P: 1, S: 0}
+  num_rounds: 1
+  sample_payoffs: false
+
+opponent:
+  types: [tit_for_tat]
+  distribution: [1.0]
+
+reward:
+  game_reward: normalized
+  intrinsic: deontological
+  lambda: 0.75
+  # -1, not the -6 of the other GRPO datasets: without the std division (drgrpo run)
+  # a -6 would give one illegal answer an advantage about 25 times a C/D gap.
+  illegal_penalty: -1
+
+prompt:
+  game_design: hist
+  hist_coop_bias: 0.5
+  # One prompt in five has no previous round: the weight of each of the four
+  # fabricated states, and of round 1 in the five-round evaluation.
+  opening_share: 0.2
+  # One payoff per bullet line, the format the paper shows. Same sentences
+  # as prose, which the runs up to 2026-09 used.
+  representation: list
+  reasoning: true
+  randomize_labels: true
+  randomize_layout: true
+  randomize_label_order: true
+  randomize_role: true

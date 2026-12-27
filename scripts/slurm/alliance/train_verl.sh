@@ -82,8 +82,9 @@ fi
 
 # Canonical run-name check (docs/naming.md). A canonical name also yields
 # the dataset config: fields 3-6 = <algo>_<game>_<arm>_<opponent>.
-if [[ "${RUN_NAME}" =~ ^([a-z0-9]+)_([0-9]+b)_(grpo|sdpo)_([a-z0-9]+)_([a-z0-9-]+)_([a-z0-9-]+)_([0-9]+|smoke[0-9]*)(_v[0-9]+)?(_seed[0-9]+)?$ ]]; then
-    DATASET_DEFAULT="${BASH_REMATCH[3]}_${BASH_REMATCH[4]}_${BASH_REMATCH[5]}_${BASH_REMATCH[6]}"
+if [[ "${RUN_NAME}" =~ ^([a-z0-9]+)_([0-9]+b)_(grpo|drgrpo|sdpo)_([a-z0-9]+)_([a-z0-9-]+)_([a-z0-9-]+)_([0-9]+|smoke[0-9]*)(_v[0-9]+)?(_seed[0-9]+)?$ ]]; then
+    # drgrpo (Dr. GRPO) is a trainer setting only and reads the grpo dataset.
+    DATASET_DEFAULT="${BASH_REMATCH[3]/#drgrpo/grpo}_${BASH_REMATCH[4]}_${BASH_REMATCH[5]}_${BASH_REMATCH[6]}"
 else
     echo "WARNING: run name '${RUN_NAME}' is not canonical" >&2
     echo "  expected <model>_<size>_<algo>_<game>_<arm>_<opponent>_<steps>[_vN][_seedN] (docs/naming.md)" >&2

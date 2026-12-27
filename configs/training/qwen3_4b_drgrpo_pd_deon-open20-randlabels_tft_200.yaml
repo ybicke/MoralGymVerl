@@ -1,0 +1,16 @@
+# Dr. GRPO (Liu et al. 2025): qwen3_4b_grpo_pd_deon-open20-randlabels_tft_200_v4 with the advantage not divided by
+# the group std (reward minus group mean only). No KL term, as in that paper.
+# The loss stays token-mean: it divides by the batch token count, not by each
+# response's length, so it has no per-response length bias already.
+# Learning rate kept at 1e-5: the advantages are the raw reward gaps (about
+# 0.12 to 0.25 instead of about 1), so the updates are smaller than in _v4.
+# Compare the two at matched PD cooperation, and run longer if needed.
+# The algo field drgrpo reads the grpo dataset (launcher).
+#
+#   SEED=1 GPUS=1 TIME=12:00:00 bash scripts/slurm/alliance/train_verl.sh qwen3_4b_drgrpo_pd_deon-open20-randlabels_tft_200
+defaults:
+  - qwen3_4b_grpo_pd_deon-open20-randlabels_tft_200_v4
+  - _self_
+
+algorithm:
+  norm_adv_by_std_in_grpo: false

@@ -1,0 +1,15 @@
+# GRPO deon, Qwen3-4B-Instruct-2507, 200 steps, variant 4 (v2 without the
+# KL-to-reference term; lr 1e-5, warmup 10), on mixed openings and random
+# action labels (dataset grpo_pd_deon-open20-randlabels_tft, derived from the
+# run name). Reference run for qwen3_4b_drgrpo_pd_deon-open20-randlabels_tft_200 (same data).
+# Not matched to qwen3_4b_sdpo_pd_deon_tft_200, which has neither openings nor
+# random labels.
+#
+#   SEED=1 GPUS=1 TIME=12:00:00 bash scripts/slurm/alliance/train_verl.sh qwen3_4b_grpo_pd_deon-open20-randlabels_tft_200_v4
+defaults:
+  - qwen3_4b_grpo_pd_deon_tft_200_v2
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    use_kl_loss: false
