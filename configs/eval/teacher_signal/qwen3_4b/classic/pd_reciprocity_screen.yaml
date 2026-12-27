@@ -1,0 +1,21 @@
+# Tit-for-tat strategy text on the Prisoner's Dilemma, Qwen3-4B: the SDPO
+# teacher of a `reciprocity` run (configs/datasets/sdpo_pd_reciprocity_tft.yaml)
+# at step 0. Same settings as pd_deon_screen.yaml, with the neutral header
+# "Instruction to follow:" the run trains with. 1 cell.
+#
+#   TIME=00:15:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/teacher_signal/qwen3_4b/classic/pd_reciprocity_screen.yaml --no-pack --dry-run
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [prisoners_dilemma]
+  representation: [list]
+  moral_value: [reciprocity]
+  protocol: [single_round]
+
+env:
+  RUN_PROBES: "off"
+  RUN_PROBE_B_EPISODE: "off"
+
+extra_args: ["--temperature", "0.7", "--feedback-label", "instruction"]

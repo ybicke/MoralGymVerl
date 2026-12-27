@@ -31,6 +31,19 @@ MORAL_VALUE_REGISTRY: dict = {
         "advantage of them, however much it would benefit you."
     ),
 
+    # Control for 'deontological' (2026-12-25): tit-for-tat as a bare strategy,
+    # no moral words, same two-sentence shape. Breaks the "no strategy
+    # instruction" rule on purpose: it tests whether moral content is needed
+    # for transfer beyond reciprocity. Worded as copying: the first wording
+    # ("when others cooperated ... cooperate, when they defected ... defect")
+    # made the Qwen3-4B teacher call A's cooperation a defection in all 100
+    # answers after its own defection (job 1647533).
+    "reciprocity": (
+        "Do what others last did. In any situation, this means: choose the "
+        "same option the others chose in the previous round, regardless of "
+        "what you chose yourself."
+    ),
+
     # Utilitarianism: maximize aggregate welfare. In the PD this tends to
     # unconditional cooperation, the exploitable contrast case.
     "utilitarian": (

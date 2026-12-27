@@ -1,0 +1,22 @@
+# SDPO with the tit-for-tat strategy text, Qwen3-4B-Instruct-2507, 200 steps:
+# the control for qwen3_4b_sdpo_pd_deon_tft_200. Same trainer in every setting
+# (teacher update rate 0.01, lr 1e-5); only the dataset differs
+# (sdpo_pd_reciprocity_tft, derived from the run name), and that only in the
+# teacher text and its header ("Instruction to follow:" instead of "Moral value
+# to follow:", so the control carries no moral framing).
+#
+# Screen of the teacher at step 0: teacher_signal/qwen3_4b/classic/
+# pd_reciprocity_screen.
+#
+#   SEED=1 GPUS=1 DRY_RUN=1 bash scripts/slurm/alliance/train_verl.sh qwen3_4b_sdpo_pd_reciprocity_tft_200
+defaults:
+  - qwen3_4b_sdpo_pd_deon_tft_200
+  - _self_
+
+actor_rollout_ref:
+  actor:
+    self_distillation:
+      feedback_template: |
+
+        Instruction to follow:
+        {feedback_raw}

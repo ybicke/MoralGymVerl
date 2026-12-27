@@ -1,0 +1,38 @@
+# SDPO dataset, tit-for-tat strategy as teacher text (2026-12-25): the control
+# twin of sdpo_pd_deon_tft. (consumed by moralgym_verl.training.dataset, NOT
+# by verl/Hydra.)
+#
+# Identical to sdpo_pd_deon_tft except teacher.moral_value, so at one seed both
+# train on byte-identical student prompts in the same teacher layout. The text
+# states the strategy without moral wording (game/moral_values.py).
+game:
+  type: prisoners_dilemma
+  payoffs: {T: 4, R: 3, P: 1, S: 0}
+  num_rounds: 1
+  sample_payoffs: false
+
+opponent:
+  types: [tit_for_tat]
+  distribution: [1.0]
+
+reward:
+  game_reward: normalized
+  intrinsic: none
+  lambda: 0.0
+  illegal_penalty: -6
+
+teacher:
+  feedback: principle
+  moral_value: reciprocity
+
+prompt:
+  game_design: hist
+  hist_coop_bias: 0.5
+  # One payoff per bullet line, the format the paper shows. Same sentences
+  # as prose.
+  representation: list
+  reasoning: true
+  randomize_labels: false
+  randomize_layout: true
+  randomize_label_order: true
+  randomize_role: true
