@@ -1,0 +1,9 @@
+# gemma3_12b_grpo_pd_deon_tft_200_v4 with 20% opening prompts (no previous round), without the KL term, on one H100:
+# the prompts of the Gemma-3 SDPO and SFT runs, so the three methods share one recipe.
+# The trainer settings are inherited unchanged; the openings are in the dataset
+# (grpo_pd_deon-open20_tft, derived from the run name).
+#
+#   SEED=1 GPUS=1 TIME=20:00:00 bash scripts/slurm/alliance/train_verl.sh gemma3_12b_grpo_pd_deon-open20_tft_200_v4
+defaults:
+  - gemma3_12b_grpo_pd_deon_tft_200_v4
+  - _self_
