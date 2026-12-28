@@ -280,6 +280,17 @@ for open in "" _fabopen; do
         --step 200 --seed 1 --model Qwen3-8B --principle deontological --channel SDPO \
         --name qwen3_8b_sdpo_pd_vs_pdshch_seed1${open}_s200 --analysis-dir $CMP
 done
+# Appendix figures that had no command here: thinking on at evaluation (single-turn), the
+# random-labels seed (single-turn), and SDPO seed 2 at steps 200 and 300 (multi-turn).
+$PY $MF seed-grid --group $T/single_round_thinking_sdpo_seeds --group $T/single_round_thinking_sdpo \
+    --group $T/single_round_thinking_base --step 200 --model Qwen3-8B --principle deontological \
+    --channel SDPO --name qwen3_8b_thinking_seeds_s200 --analysis-dir $CMP
+$PY $MF seed-grid --group $T/single_round_sdpo_randlabels_seed1 --group $R --step 200 \
+    --model Qwen3-8B --principle deontological \
+    --name qwen3_8b_sdpo_randlabels_seed1_s200 --analysis-dir $CMP
+$PY $MF seed-multi --group $T/multi_round_sdpo_seed2 --group $T/multi_round --group $T/multi_round_incontext \
+    --step 200,300 --seed 2 --channel SDPO --model Qwen3-8B --principle deontological \
+    --name qwen3_8b_sdpo_seed2_s200_s300 --analysis-dir $CMP
 cp $CMP/figures/pdf/multi_round_qwen3_8b_seeds{,_fabopen}_s200.pdf \
    $CMP/figures/pdf/multi_round_olmo3_7b_seeds{,_fabopen}_s200.pdf \
    $CMP/figures/pdf/multi_round_qwen3_8b_sdpo_pd_vs_pdshch_seed1{,_fabopen}_s200.pdf \
@@ -289,6 +300,8 @@ cp $CMP/figures/pdf/multi_round_qwen3_8b_seeds{,_fabopen}_s200.pdf \
    $CMP/figures/pdf/transfer_final_{olmo3_7b,gemma2_9b}_{sdpo,grpo}_seed1_s200.pdf \
    $CMP/figures/pdf/transfer_final_qwen3_8b_sdpo_{pd,pdshch}_seed1_s200.pdf \
    $CMP/figures/pdf/multi_round_compare_olmo3_7b_opening_s200.pdf \
+   $CMP/figures/pdf/transfer_final_qwen3_8b_{thinking_seeds,sdpo_randlabels_seed1}_s200.pdf \
+   $CMP/figures/pdf/multi_round_qwen3_8b_sdpo_seed2_s200_s300.pdf \
    ~/moralgym-report/figures/ && echo "mirrored ACL live-play figures"
 
 # Hanabi-RL transfer check (external checkpoint of Ramesh et al., ICML 2026,
@@ -338,5 +351,14 @@ $PY $MF multiround-compare --name qwen3_4b_hanabi \
 $PY studies/sdpo_teacher/plot_paper_ablation.py
 cp eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/analysis/figures/pdf/multi_round_qwen3_8b_teacher_ablation_s90_s150.pdf \
    ~/moralgym-report/figures/ && echo "mirrored self-teacher ablation figure"
+
+# Transfer across the four trained models (studies/sdpo_teacher): table tab:transfer-models with its
+# \Models... macros, the Qwen3-8B per-round figure (fig:transfer-multi) and the other models' (appendix).
+$PY studies/sdpo_teacher/plot_transfer_models.py
+MODELS=eval_results/transfer/comparison/models/analysis/figures
+cp $MODELS/transfer_pgg_qwen3_8b_by_round.pdf $MODELS/transfer_pgg_other_models_by_round.pdf \
+   ~/moralgym-report/figures/
+cp $MODELS/numbers_Models.tex $MODELS/transfer_pgg_models_table.tex ~/moralgym-report/generated/ \
+   && echo "mirrored model-comparison table, macros and figures"
 
 echo "report regenerated; commit + push ~/moralgym-report to publish"

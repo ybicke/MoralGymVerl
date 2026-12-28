@@ -208,7 +208,7 @@ def fig_seed_grid(cells: List[Cell], steps: List[int], principle: str,
         for c in ctx.values():
             ys = curve(c.first, own); ks = list(range(len(ys)))
             ax.plot(ks, ys, color=ACCENT, lw=0.9, ms=2.0, **OWN_STYLE[own])
-            labels.append((_end(ys), f"+ctx {own}$_A$", ACCENT))
+            labels.append((_end(ys), f"Prompted {own}$_A$", ACCENT))
         for key in _channels(runs):
             color, label = _style(key, runs)
             series = [curve(c.first, own) for c in runs[key]]
@@ -217,7 +217,7 @@ def fig_seed_grid(cells: List[Cell], steps: List[int], principle: str,
             labels.append((_end(mean), f"{label} {own}$_A$", color))
     if base:
         ends = [curve(base.first, own)[-1] for own in OWN]
-        labels.append((sum(ends) / len(ends), "base", INK_MUTED))
+        labels.append((sum(ends) / len(ends), "Untrained", INK_MUTED))
     direct_labels(ax, labels, ks[-1], min_gap=8.0, fontsize=7)
     _k_axes(ax, ks, xlabel=True)
     ax.set_ylabel("P(C) (%)", fontsize=7.5)
@@ -246,14 +246,14 @@ def fig_seed_multi(cells: List[Cell], steps: List[int], principle: str,
         for i, (tag, c) in enumerate(base.items()):
             ys = per_round(c, opp); ax.plot(xs, ys, **REF_BASE)
             if i == 0:                     # one label: both modes sit at the floor
-                labels.append((ys[-1], "base", INK_MUTED))
-                handles.setdefault("base", ax.lines[-1])
+                labels.append((ys[-1], "Untrained", INK_MUTED))
+                handles.setdefault("Untrained", ax.lines[-1])
         for (_, tag), c in ctx.items():
             style = dict(REF_CONTEXT)
             if tag == "no-think":
                 style["color"] = shade(ACCENT, 0, 2)
             ys = per_round(c, opp); ax.plot(xs, ys, **style)
-            label = f"+ctx {tag}" if tag else "base+ctx"
+            label = f"Prompted {tag}" if tag else "Prompted"
             labels.append((ys[-1], label, style["color"]))
             handles.setdefault(label, ax.lines[-1])
         for key in _channels(runs):
@@ -278,9 +278,9 @@ def fig_seed_multi(cells: List[Cell], steps: List[int], principle: str,
     if title:
         fig.suptitle(title, fontsize=8, y=0.995)
     if legend:
-        rank = lambda k: (not k.startswith(("GRPO", "SDPO")), k.startswith("base"),
+        rank = lambda k: (not k.startswith(("GRPO", "SDPO")), k.startswith("Untrained"),
                           k.endswith("no-think"), k)
-        order = sorted(handles, key=rank)   # runs, +ctx, base; think before no-think
+        order = sorted(handles, key=rank)   # runs, Prompted, Untrained; think before no-think
         fig.legend([handles[k] for k in order], order, loc="lower center",
                    ncol=len(order), fontsize=7, frameon=False, handlelength=2.2,
                    columnspacing=1.4, bbox_to_anchor=(0.5, 0.0))

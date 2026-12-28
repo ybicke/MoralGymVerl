@@ -5,8 +5,8 @@ public-goods game at two checkpoints, for the five runs of the ablation.
     .venv/bin/python studies/sdpo_teacher/plot_paper_ablation.py [--out-dir DIR]
 
 Same data and helpers as plot_transfer.py, in the report's conventions (figure_style.py):
-no title or note in the image (they belong in the LaTeX caption), the paper's names Base and
-Base+ctx for the two references. Writes multi_round_qwen3_8b_teacher_ablation_s90_s150.pdf
+no title or note in the image (they belong in the LaTeX caption), the paper's names Untrained and
+Prompted for the two references. Writes multi_round_qwen3_8b_teacher_ablation_s90_s150.pdf
 (and .png); scripts/analysis/make_report.sh mirrors the PDF into the paper.
 """
 import argparse, json, sys
@@ -72,7 +72,7 @@ def main():
             ax.set_xticks(range(1, 6)); ax.set_xlim(0.7, 5.3); ax.set_ylim(0, 100)
             ax.set_yticks([0, 25, 50, 75, 100])
             clean_axes(ax)
-    handles += [plt.Line2D([], [], **REF_BASE, label="Base"), plt.Line2D([], [], **REF_CONTEXT, label="Base+ctx")]
+    handles += [plt.Line2D([], [], **REF_BASE, label="Untrained"), plt.Line2D([], [], **REF_CONTEXT, label="Prompted")]
     fig.supxlabel("Round", fontsize=8.5, color=INK, y=0.165)
     fig.legend(handles=handles, loc="lower center", ncol=4, bbox_to_anchor=(0.5, 0.0), columnspacing=1.2,
                handlelength=2.0)

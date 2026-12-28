@@ -51,6 +51,7 @@ situation, temperature 0.7). Payoff statements from an earlier, looser version o
 | SFT baseline | `studies/sdpo_teacher/sft/` (code, submit), config `configs/training/<model>_sft_pd_<arm>_tft_<steps>.yaml` | teacher answers + SFT, one job; see the model's overview |
 | Checkpoint evals | `configs/eval/post_training/<run>/classic/ckpt_ladder.yaml` | the same spec for every run of a model |
 | Comparison | `studies/sdpo_teacher/analyze.sh <model>` → `eval_results/post_training/comparison/sdpo_teacher/<model>/analysis/` (PD training traces) and `eval_results/transfer/comparison/sdpo_teacher/<model>/analysis/` (transfer) | baseline and settings side by side; `compare_runs.py`, `compare_transfer.py` |
+| Paper table and figures across models | `studies/sdpo_teacher/plot_transfer_models.py` → `eval_results/transfer/comparison/models/analysis/figures/` | PGG transfer of every policy for the four models; table, `\Models...` macros, per-round figures; mirrored to the paper by `make_report.sh` |
 
 Configs and results cannot move into this folder: the launchers resolve them by name from the
 paths above. The per-model overview is the one place that lists them together.
