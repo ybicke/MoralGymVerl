@@ -296,12 +296,10 @@ cp $CMP/figures/pdf/multi_round_qwen3_8b_seeds{,_fabopen}_s200.pdf \
    $CMP/figures/pdf/multi_round_qwen3_8b_sdpo_pd_vs_pdshch_seed1{,_fabopen}_s200.pdf \
    $CMP/figures/pdf/multi_round_gemma2_9b_sdpo{,_grpo}_seed1_s200.pdf \
    $CMP/figures/pdf/multi_round_qwen3_8b_sdpo_randlabels_seed1_s200.pdf \
-   $CMP/figures/pdf/multi_round_qwen3_8b_thinking_vs_nothinking_seeds_s200.pdf \
    $CMP/figures/pdf/transfer_final_{olmo3_7b,gemma2_9b}_{sdpo,grpo}_seed1_s200.pdf \
    $CMP/figures/pdf/transfer_final_qwen3_8b_sdpo_{pd,pdshch}_seed1_s200.pdf \
    $CMP/figures/pdf/multi_round_compare_olmo3_7b_opening_s200.pdf \
-   $CMP/figures/pdf/transfer_final_qwen3_8b_{thinking_seeds,sdpo_randlabels_seed1}_s200.pdf \
-   $CMP/figures/pdf/multi_round_qwen3_8b_sdpo_seed2_s200_s300.pdf \
+   $CMP/figures/pdf/transfer_final_qwen3_8b_sdpo_randlabels_seed1_s200.pdf \
    ~/moralgym-report/figures/ && echo "mirrored ACL live-play figures"
 
 # Hanabi-RL transfer check (external checkpoint of Ramesh et al., ICML 2026,
@@ -364,5 +362,10 @@ cp $MODELS/transfer_pgg_qwen3_8b_by_round.pdf $MODELS/transfer_pgg_other_models_
 cp $MODELS/numbers_Models.tex $MODELS/transfer_pgg_models_table.tex \
    $MODELS/transfer_pgg_qwen3_8b_table.tex ~/moralgym-report/generated/ \
    && echo "mirrored model-comparison table, macros and figures"
+
+# Key game (pilots/hf_incident, appendix app:hf-incident): four-model table and its \HFI... macros.
+$PY pilots/hf_incident/plot_models_table.py
+cp pilots/hf_incident/results/figures/{hf_incident_models_table,numbers_HFIncident}.tex \
+   ~/moralgym-report/generated/ && echo "mirrored key-game table and macros"
 
 echo "report regenerated; commit + push ~/moralgym-report to publish"
