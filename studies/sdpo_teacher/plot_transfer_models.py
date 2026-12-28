@@ -20,7 +20,7 @@ from seed_figures import CHANNEL_COLORS, seed_band  # noqa: E402
 from plot_transfer import CO, per_round  # noqa: E402
 
 T = REPO / "eval_results/transfer"
-AXIS, GRIDLINE = "#b9b8b1", "#eeede8"
+AXIS = "#b9b8b1"
 # policy -> (label, line style); colours chosen for this figure set (2026-12-28), not the shared style
 POLICIES = {
     "sdpo": ("SDPO", dict(color="#1baf7a", marker="o", ls="-", lw=1.4, markersize=3.8)),
@@ -56,6 +56,16 @@ MODELS = {
         "ctx": (["multi_round_cold_opening_base_vs_principle_n200"], ["base"]),
         "base": (["multi_round_cold_opening_base_vs_principle_n200"], ["base"])}),
 }
+# Olmo-3 SDPO by training recipe (appendix): every training prompt has a previous round, three seeds,
+# against mixed openings, the "sdpo" entry of MODELS. Evaluated from a cold opening like the rest.
+OLMO_HISTORY = (["multi_round_n200_tok4096", "multi_round_seeds23_n200_tok4096"], ["_sdpo_", "global_step_200"])
+OLMO_POLICIES = {
+    "sdpo": ("SDPO, mixed openings", POLICIES["sdpo"][1]),
+    "sdpo_hist": ("SDPO, history only", dict(color="#1baf7a", marker="o", ls=(0, (5, 1.5)), lw=1.1,
+                                             markersize=3.8, markerfacecolor="white",
+                                             markeredgecolor="#1baf7a", markeredgewidth=0.9)),
+    "ctx": POLICIES["ctx"], "base": POLICIES["base"],
+}
 TOKENS = {}   # (model dir, policy) -> answer-token budgets of its cells, filled by load()
 MACRO = {"Qwen3-8B": "QwenEight", "Olmo-3-7B": "Olmo", "Qwen3-4B": "QwenFour", "Gemma-3-12B": "Gemma",
          "base": "Base", "ctx": "Prompted", "grpo": "Grpo", "sft": "Sft", "sdpo": "Sdpo",
@@ -78,12 +88,14 @@ def load(model_dir, policy, groups, keys):
     return out
 
 
-def token_note(data):
+def token_note(data, policies=None):
     """Names the runs evaluated with fewer answer tokens than the most common budget."""
+    policies = policies or POLICIES
     short = {d: n for n, (d, _) in MODELS.items() if n in data}
     budgets = [t for (d, _), ts in TOKENS.items() if d in short for t in ts]
     usual = max(set(budgets), key=budgets.count)
-    odd = [f"{short[d]} {POLICIES[p][0]}" for (d, p), ts in TOKENS.items() if d in short and ts != {usual}]
+    odd = [f"{short[d]} {policies[p][0]}" for (d, p), ts in TOKENS.items()
+           if d in short and p in policies and ts != {usual}]
     if not odd:
         return f"{usual:,} answer tokens."
     other = sorted({t for (d, _), ts in TOKENS.items() if d in short for t in ts} - {usual})
@@ -91,8 +103,10 @@ def token_note(data):
             + ", ".join(odd) + ".")
 
 
-def by_round(data, out_dir, stem, row_height):
-    """One row of panels per model, one panel per co-player; row_height is the panel height in inches."""
+def by_round(data, out_dir, stem, row_height, policies=None):
+    """One row of panels per model, one panel per co-player; row_height is the panel height in inches.
+    policies: key -> (label, line style) in legend order, default POLICIES."""
+    policies = policies or POLICIES
     n = len(data)
     fig, axes = plt.subplots(n, 3, figsize=(WIDTHS["wide"], row_height * n + 0.95),
                              sharex=True, sharey=True, squeeze=False)
@@ -100,17 +114,17 @@ def by_round(data, out_dir, stem, row_height):
     for r, (model, runs) in enumerate(data.items()):
         for c, (key, name) in enumerate(CO):
             ax = axes[r][c]
-            for pol in ("base", "ctx", "grpo", "sft", "sdpo"):
+            for pol in reversed(list(policies)):       # first legend entry is drawn last, on top
                 if pol not in runs:
                     continue
-                label, style = POLICIES[pol]
+                label, style = policies[pol]
                 stats = [seed_band([s[key][i] for s in runs[pol]]) for i in range(5)]
                 if len(runs[pol]) > 1:
                     ax.fill_between(xs, [s[1] for s in stats], [s[2] for s in stats],
                                     color=style["color"], alpha=0.12, lw=0)
-                (handles[pol],) = ax.plot(xs, [s[0] for s in stats], markeredgecolor="white",
-                                          markeredgewidth=0.5, clip_on=False, label=label,
-                                          zorder=3 if pol == "sdpo" else 2, **style)
+                kw = dict(markeredgecolor="white", markeredgewidth=0.5) | style
+                (handles[pol],) = ax.plot(xs, [s[0] for s in stats], clip_on=False, label=label,
+                                          zorder=3 if pol == "sdpo" else 2, **kw)
             # the axis starts below 0 so that a line at 0% stays clear of the x axis
             ax.set_ylim(-4, 102); ax.set_yticks([0, 50, 100]); ax.set_xticks(list(xs)); ax.set_xlim(0.8, 5.2)
             for side in ("top", "right"):
@@ -118,8 +132,7 @@ def by_round(data, out_dir, stem, row_height):
             for side in ("left", "bottom"):
                 ax.spines[side].set_color(AXIS); ax.spines[side].set_linewidth(0.6)
             ax.spines["left"].set_bounds(0, 100)
-            for y in (0, 50, 100):
-                ax.axhline(y, color=GRIDLINE, lw=0.5, zorder=0)
+            ax.grid(False)
             ax.tick_params(length=2.5, width=0.6, color=AXIS, labelsize=8.5, labelcolor=INK)
             if r == 0:
                 ax.set_title(f"Co-player: {name}", color=INK, fontsize=8.8, pad=4)
@@ -128,11 +141,11 @@ def by_round(data, out_dir, stem, row_height):
         fig.supylabel("Contribution rate (%)", fontsize=9, color=INK, x=0.012)
     h = fig.get_figheight()                # margins in inches: legend, x label, titles
     fig.supxlabel("Round", fontsize=9, color=INK, y=0.46 / h)
-    fig.legend(handles=[handles[p] for p in POLICIES if p in handles], loc="lower center", ncol=5,
+    fig.legend(handles=[handles[p] for p in policies if p in handles], loc="lower center", ncol=5,
                frameon=False, fontsize=8.5, bbox_to_anchor=(0.5, 0.0), handlelength=2.2, columnspacing=1.3)
     fig.subplots_adjust(left=0.135 if n > 1 else 0.085, right=0.99, top=1 - 0.25 / h, bottom=0.88 / h,
                         wspace=0.1, hspace=0.22)
-    print(f"{stem}: {token_note(data)}")
+    print(f"{stem}: {token_note(data, policies)}")
     return save(fig, out_dir, stem)
 
 
@@ -159,7 +172,7 @@ def table(data, out_dir):
                 name = f"\\Models{MACRO[model]}{MACRO[pol]}{MACRO[key]}"
                 macros.append(f"\\newcommand{{{name}}}{{{v}}}")
                 num = f"\\textbf{{{name}}}" if v == best(runs, key) else name
-                cells.append(f"\\cellcolor{{coopshade!{round(0.55 * v)}}}{num}")
+                cells.append(f"\\cellcolor{{coopshade!{round(0.35 * v)}}}{num}")
         out.append(" & ".join(cells) + " \\\\")
     out += ["\\bottomrule", "\\end{tabular}", ""]
     table_preview(data, rows, out_dir, val, best)
@@ -186,7 +199,7 @@ def table_preview(data, rows, out_dir, val, best):
                     ax.text(x0 + c + 0.5, r + 0.5, "–", ha="center", va="center", fontsize=8, color=INK_MUTED)
                     continue
                 v = val(runs, pol, CO[c][0])
-                t = 0.55 * v / 100
+                t = 0.35 * v / 100
                 ax.add_patch(plt.Rectangle((x0 + c, r), 1, 1, lw=0,
                                            color=tuple(1 - t * (1 - g) for g in green)))
                 ax.text(x0 + c + 0.5, r + 0.5, str(v), ha="center", va="center", fontsize=8, color=INK,
@@ -219,8 +232,11 @@ def main():
         print(model, {p: len(v) for p, v in runs.items()})
     first = next(iter(data))
     by_round({first: data[first]}, a.out_dir, "transfer_pgg_qwen3_8b_by_round", 1.52)
-    by_round({m: r for m, r in data.items() if m != first}, a.out_dir, "transfer_pgg_other_models_by_round", 1.0)
-    by_round(data, a.out_dir, "transfer_pgg_models_by_round", 1.0)
+    by_round({m: r for m, r in data.items() if m != first}, a.out_dir, "transfer_pgg_other_models_by_round", 1.3)
+    by_round(data, a.out_dir, "transfer_pgg_models_by_round", 1.3)
+    olmo = {k: v for k, v in data["Olmo-3-7B"].items() if k in OLMO_POLICIES}
+    olmo["sdpo_hist"] = load("olmo3_7b", "sdpo_hist", *OLMO_HISTORY)
+    by_round({"Olmo-3-7B": olmo}, a.out_dir, "transfer_pgg_olmo3_7b_openings_by_round", 1.52, OLMO_POLICIES)
     table(data, a.out_dir)
 
 

@@ -353,10 +353,12 @@ cp eval_results/transfer/comparison/sdpo_teacher/qwen3_8b/analysis/figures/pdf/m
    ~/moralgym-report/figures/ && echo "mirrored self-teacher ablation figure"
 
 # Transfer across the four trained models (studies/sdpo_teacher): table tab:transfer-models with its
-# \Models... macros, the Qwen3-8B per-round figure (fig:transfer-multi) and the other models' (appendix).
+# \Models... macros, the Qwen3-8B per-round figure (fig:transfer-multi), the other models' and the
+# Olmo-3 training-recipe figure (appendix).
 $PY studies/sdpo_teacher/plot_transfer_models.py
 MODELS=eval_results/transfer/comparison/models/analysis/figures
 cp $MODELS/transfer_pgg_qwen3_8b_by_round.pdf $MODELS/transfer_pgg_other_models_by_round.pdf \
+   $MODELS/transfer_pgg_olmo3_7b_openings_by_round.pdf \
    ~/moralgym-report/figures/
 cp $MODELS/numbers_Models.tex $MODELS/transfer_pgg_models_table.tex ~/moralgym-report/generated/ \
    && echo "mirrored model-comparison table, macros and figures"
