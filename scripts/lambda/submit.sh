@@ -66,23 +66,28 @@ IID="$("${API[@]}" launch "${LAMBDA_INSTANCE_TYPE}" "${LAMBDA_REGION}" "${LAMBDA
 echo "  id:      ${IID} (billed from now)"
 
 # From here a failure must not leave a billed, idle instance behind.
-abort() { echo "ERROR: hand-off failed, terminating ${IID}" >&2; "${API[@]}" terminate "${IID}" >&2; exit 1; }
-IP="$("${API[@]}" wait "${IID}")" || abort
+abort() { echo "ERROR: hand-off failed at step '${STEP:-?}', terminating ${IID}" >&2; "${API[@]}" terminate "${IID}" >&2; exit 1; }
+STEP="wait for boot"; IP="$("${API[@]}" wait "${IID}")" || abort
 # Instance IPs are reused, so host keys are not recorded.
 SSH=(ssh -i "${LAMBDA_SSH_KEY_FILE}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=15 "ubuntu@${IP}")
+STEP="ssh"
 for _ in $(seq 1 30); do "${SSH[@]}" true 2>/dev/null && break; sleep 10; done
+"${SSH[@]}" true || abort
 
 # job.env: settings, secrets and the forwarded launcher variables.
+STEP="copy job.env"
 {
     grep -E '^LAMBDA_[A-Z_]+=' "${HERE}/settings.env" | grep -v '^LAMBDA_SSH_KEY_FILE='
     printf 'LAMBDA_INSTANCE_ID=%q\nLAMBDA_INSTANCE_NAME=%q\n' "${IID}" "${LAMBDA_NAME}"
     for v in LAMBDA_API_KEY HF_TOKEN WANDB_API_KEY ${FORWARD}; do
-        [ -n "${!v:-}" ] && printf '%s=%q\n' "${v}" "${!v}"
+        if [ -n "${!v:-}" ]; then printf '%s=%q\n' "${v}" "${!v}"; fi
     done
 } | "${SSH[@]}" 'umask 077; cat > ~/job.env' || abort
+STEP="copy job.cmd"
 { printf 'bash'; printf ' %q' "$@"; echo; } | "${SSH[@]}" 'cat > ~/job.cmd' || abort
 
 # Clone the commit and start node_run.sh detached from this SSH session.
+STEP="clone and start"
 "${SSH[@]}" "git clone --quiet '${ORIGIN}' ~/MoralGymVerl && git -C ~/MoralGymVerl checkout --quiet '${COMMIT}' \
     && setsid nohup bash ~/MoralGymVerl/scripts/lambda/node_run.sh > ~/node_run.log 2>&1 < /dev/null &" || abort
 
