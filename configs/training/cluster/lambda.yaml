@@ -1,0 +1,7 @@
+# @package _global_
+# Lambda Cloud overrides (H100 80 GB, so the same keys as cluster/trillium.yaml).
+# train_job.sh appends this file LAST with `+cluster=lambda`; the launcher's
+# trainer.n_gpus_per_node on the command line still wins.
+trainer:
+  n_gpus_per_node: 1
+  nnodes: 1

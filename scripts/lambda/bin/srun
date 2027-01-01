@@ -1,0 +1,7 @@
+#!/bin/bash
+# Stand-in for srun on a Lambda instance: drops srun's own options and runs
+# the command here (the whole instance is the job step).
+while [ $# -gt 0 ]; do
+    case "$1" in -*) shift ;; *) break ;; esac
+done
+exec "$@"

@@ -60,6 +60,14 @@ hold what differs:
 On Fir and Rorqual the launchers behave as before: the new keys are unset
 there.
 
+## Lambda Cloud
+
+The same launchers run on a rented Lambda instance, submitted from the local
+machine: `bash scripts/lambda/submit.sh scripts/slurm/alliance/train_verl.sh <run>`.
+`lambda.env` and `configs/training/cluster/lambda.yaml` hold the settings, and
+`scripts/lambda/bin/{sbatch,srun}` stand in for Slurm, so nothing here changed.
+See `scripts/lambda/README.md`.
+
 ## What differs on Fir
 
 - **Fast smokes**: MIG slices start within minutes while full H100s can queue

@@ -1,0 +1,62 @@
+#!/bin/bash
+# Stand-in for sbatch on a Lambda instance (no Slurm there): runs the batch
+# script in the background on this machine, so the Slurm launchers work
+# unchanged. Honoured: --output, --error, --time (enforced with timeout, the
+# walltime), --job-name. Every other option is ignored; the instance is the
+# allocation. Not supported: heterogeneous jobs (JUDGE=1), job arrays.
+# Before the job it downloads $MODEL_ID if the HF cache lacks it (jobs run
+# offline). Job state for scripts/lambda/node_run.sh: $LAMBDA_JOB_DIR/<id>.{pid,rc}.
+set -euo pipefail
+OUT="slurm-%j.out"; ERR=""; TIME=""; NAME="job"; SCRIPT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --output=*) OUT="${1#*=}" ;;
+        --error=*) ERR="${1#*=}" ;;
+        --time=*) TIME="${1#*=}" ;;
+        --job-name=*) NAME="${1#*=}" ;;
+        :) echo "sbatch (lambda): heterogeneous jobs are not supported" >&2; exit 1 ;;
+        --wrap=*) echo "sbatch (lambda): --wrap is not supported" >&2; exit 1 ;;
+        -*) ;;
+        *) SCRIPT="$1"; shift; break ;;
+    esac
+    shift
+done
+[ -n "${SCRIPT}" ] || { echo "sbatch (lambda): no batch script" >&2; exit 1; }
+
+JOB_DIR="${LAMBDA_JOB_DIR:-${HOME}/lambda_jobs}"
+mkdir -p "${JOB_DIR}"
+# Numeric and unique across instances sharing the filesystem's log folder.
+JOB_ID="$(date +%y%m%d%H%M%S)"
+while [ -e "${JOB_DIR}/${JOB_ID}.pid" ]; do sleep 1; JOB_ID="$(date +%y%m%d%H%M%S)"; done
+OUT="${OUT//%j/${JOB_ID}}"; OUT="${OUT//%x/${NAME}}"
+ERR="${ERR:-${OUT}}"; ERR="${ERR//%j/${JOB_ID}}"; ERR="${ERR//%x/${NAME}}"
+
+# D-HH:MM:SS, HH:MM:SS, MM:SS or minutes -> seconds; no --time = no limit.
+SECS=0
+if [ -n "${TIME}" ]; then
+    days=0; t="${TIME}"
+    case "${t}" in *-*) days="${t%%-*}"; t="${t#*-}" ;; esac
+    IFS=: read -r a b c <<< "${t}"
+    if [ -n "${c:-}" ]; then SECS=$(( 10#$a * 3600 + 10#$b * 60 + 10#$c ))
+    elif [ -n "${b:-}" ]; then SECS=$(( 10#$a * 60 + 10#$b ))
+    else SECS=$(( 10#$a * 60 )); fi
+    SECS=$(( SECS + days * 86400 ))
+fi
+
+if [ -n "${MODEL_ID:-}" ] && [ -n "${HF_HOME:-}" ] \
+        && [ ! -f "${HF_HOME}/hub/models--${MODEL_ID//\//--}/refs/main" ]; then
+    echo "sbatch (lambda): downloading ${MODEL_ID} to ${HF_HOME}"
+    HF_HUB_OFFLINE=0 "${FIR_VENV:-${HOME}/venvs/moralgym}/bin/hf" download "${MODEL_ID}" >/dev/null
+fi
+
+export SLURM_JOB_ID="${JOB_ID}" SLURM_JOB_NAME="${NAME}"
+export SLURM_TMPDIR="${LAMBDA_TMP_ROOT:-/tmp}/slurm_${JOB_ID}"
+mkdir -p "${SLURM_TMPDIR}" "$(dirname "${OUT}")" "$(dirname "${ERR}")"
+RUN=(bash "${SCRIPT}" "$@")
+[ "${SECS}" -gt 0 ] && RUN=(timeout --signal=TERM --kill-after=120 "${SECS}" "${RUN[@]}")
+# setsid: the job survives the SSH session that submitted it.
+setsid nohup bash -c '"$@"; echo $? > "$0"' "${JOB_DIR}/${JOB_ID}.rc" "${RUN[@]}" \
+    > "${OUT}" 2> "${ERR}" < /dev/null &
+echo $! > "${JOB_DIR}/${JOB_ID}.pid"
+echo "${OUT}" > "${JOB_DIR}/${JOB_ID}.out"
+echo "Submitted batch job ${JOB_ID}"
