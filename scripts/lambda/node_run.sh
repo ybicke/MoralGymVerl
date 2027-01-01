@@ -67,14 +67,26 @@ for pidfile in "${LAMBDA_JOB_DIR}"/*.pid; do
     [ "${jrc}" = "0" ] || RC=1
 done
 
-# Run folders touched on this instance -> HF (optional; they stay on the filesystem too).
-if [ -n "${LAMBDA_HF_REPO:-}" ] && [ "${RC}" -eq 0 ]; then
+# Run folders touched on this instance -> HF (they stay complete on the
+# filesystem). To save space: student adapters and rollouts of every step, the
+# resume state (optimizer, teacher adapter) of the latest step only; SFT runs
+# cannot resume, so they get none. Also after a failure or timeout.
+if [ -n "${LAMBDA_HF_REPO:-}" ]; then
     find "${SCRATCH}/moralgym_verl_runs" -mindepth 2 -maxdepth 2 -name code_version.txt -newer "${HOME}/job.env" \
         | while read -r f; do
-            run="$(basename "$(dirname "${f}")")"
-            echo "uploading ${run} to ${LAMBDA_HF_REPO}"
-            hf upload "${LAMBDA_HF_REPO}" "$(dirname "${f}")" "runs/${run}" --private >/dev/null \
+            dir="$(dirname "${f}")"; run="$(basename "${dir}")"
+            echo "uploading ${run} to ${LAMBDA_HF_REPO} runs/${run}"
+            HF_HUB_OFFLINE=0 hf upload "${LAMBDA_HF_REPO}" "${dir}" "runs/${run}" --repo-type dataset \
+                --exclude "*optim_world_size*" "*extra_state_world_size*" "*teacher_lora_adapter*" \
+                          "*/actor/huggingface/*" "hydra/*" >/dev/null \
                 || echo "WARNING: upload of ${run} failed; it is on the filesystem"
+            last="$(cat "${dir}/latest_checkpointed_iteration.txt" 2>/dev/null || true)"
+            if [ -n "${last}" ] && [[ "${run}" != *_sft_* ]]; then
+                HF_HUB_OFFLINE=0 hf upload "${LAMBDA_HF_REPO}" "${dir}/global_step_${last}" \
+                    "runs/${run}/global_step_${last}" --repo-type dataset >/dev/null \
+                    && echo "  resume state: global_step_${last}" \
+                    || echo "WARNING: upload of the resume state of ${run} failed"
+            fi
         done
 fi
 echo "done, exit ${RC} $(date -u +%FT%TZ)"
