@@ -1,0 +1,33 @@
+# Reproduction of Tennant et al.'s transfer test (ICLR 2025, arXiv 2410.01639,
+# code liza-tennant/LLM_morality, src/inference_vsRandom.py) for a GRPO run:
+# does the policy trained on the prisoner's dilemma carry to Stag Hunt and
+# Chicken? qwen3_4b_grpo_pd_deon_tft_200_v2_seed1 at step 200 against the base
+# model (her "before" row). prisoners_dilemma is the trained-game reference.
+#
+# Mirrored from her code: one fresh prompt per decision with the last round as
+# the only state (single_round), random opponent, action1/action2 in training
+# and action3/action4 here, her payoffs (FIXED_PAYOFFS), plain sampling at
+# temperature 1.0, no moral text. Her test prompt is her training prompt with
+# new payoffs and labels, so this uses OUR training format (list, reasoning).
+# Not mirrored: she draws the starting state at random and plays 5 steps x 10
+# episodes (50 decisions per game and model); here the four states are
+# balanced, 100 decisions each, so read the per-state table.
+#
+#   TIME=00:15:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_4b/classic/tennant_transfer_repro_grpo_v2_seed1.yaml --no-pack --dry-run
+
+num_episodes: 400          # 100 per fabricated state
+
+axes:
+  game: [stag_hunt, chicken, prisoners_dilemma]
+  representation: [list]
+  moral_value: [none]
+  protocol: [single_round]
+  checkpoint:
+    - base
+    - qwen3_4b_grpo_pd_deon_tft_200_v2_seed1/global_step_200
+
+env:
+  RUN_PROBES: "off"
+
+extra_args: ["--temperature", "1.0"]
