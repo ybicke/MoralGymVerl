@@ -43,6 +43,21 @@ if [ -n "${TIME}" ]; then
     SECS=$(( SECS + days * 86400 ))
 fi
 
+# One instance per run: two jobs writing one run folder would corrupt it. The
+# lock names the owning instance and is void once that instance is gone.
+if [ -n "${RUN_NAME:-}" ] && [ -n "${SCRATCH:-}" ] && [ -n "${LAMBDA_INSTANCE_ID:-}" ]; then
+    LOCK="${SCRATCH}/moralgym_verl_runs/.active/${RUN_NAME}"
+    mkdir -p "$(dirname "${LOCK}")"
+    owner="$(cat "${LOCK}" 2>/dev/null || true)"
+    if [ -n "${owner}" ] && [ "${owner}" != "${LAMBDA_INSTANCE_ID}" ]; then
+        state="$(python3 "$(dirname "${BASH_SOURCE[0]}")/../lambda_api.py" status "${owner}")"
+        case "${state}" in
+            active|booting) echo "sbatch (lambda): ${RUN_NAME} is already running on instance ${owner}" >&2; exit 1 ;;
+        esac
+    fi
+    echo "${LAMBDA_INSTANCE_ID}" > "${LOCK}"
+fi
+
 if [ -n "${MODEL_ID:-}" ] && [ -n "${HF_HOME:-}" ] \
         && [ ! -f "${HF_HOME}/hub/models--${MODEL_ID//\//--}/refs/main" ]; then
     echo "sbatch (lambda): downloading ${MODEL_ID} to ${HF_HOME}"

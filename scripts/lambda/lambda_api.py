@@ -6,6 +6,7 @@
     lambda_api.py launch <type> <region> <ssh_key> <filesystem> <name>   -> instance id
     lambda_api.py wait <id> [timeout_s]      block until active, print the IP
     lambda_api.py ip <id|name>
+    lambda_api.py status <id>                status word; "gone" if unknown
     lambda_api.py terminate <id|name>
 
 Needs LAMBDA_API_KEY in the environment.
@@ -75,6 +76,9 @@ def main(argv):
                 sys.exit(f"ERROR: instance {args[0]} is {i['status']}")
             time.sleep(15)
         sys.exit(f"ERROR: instance {args[0]} not active in time; it is still billed, terminate it")
+    elif cmd == "status":
+        live = {i["id"]: i["status"] for i in instances()}
+        print(live.get(args[0], "gone"))
     elif cmd == "ip":
         print(resolve(args[0])["ip"])
     elif cmd == "terminate":
