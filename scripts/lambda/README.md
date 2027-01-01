@@ -5,6 +5,8 @@ scripts make one instance behave like one Slurm job: submitted from the local
 machine, it checks out the pushed commit, runs an unchanged launcher of this
 repo, and terminates itself when the job ends.
 
+Diagram and short overview: `WORKFLOW.md`.
+
 ```bash
 # resolve only, locally, free
 SEED=1 TIME=20:00:00 DRY_RUN=1 bash scripts/lambda/submit.sh scripts/slurm/alliance/train_verl.sh gemma3_12b_grpo_pd_deon-open20_tft_200_v4
