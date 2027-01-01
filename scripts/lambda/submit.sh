@@ -88,8 +88,9 @@ STEP="copy job.cmd"
 
 # Clone the commit and start node_run.sh detached from this SSH session.
 STEP="clone and start"
-"${SSH[@]}" "git clone --quiet '${ORIGIN}' ~/MoralGymVerl && git -C ~/MoralGymVerl checkout --quiet '${COMMIT}' \
-    && setsid nohup bash ~/MoralGymVerl/scripts/lambda/node_run.sh > ~/node_run.log 2>&1 < /dev/null &" || abort
+"${SSH[@]}" "git clone --quiet '${ORIGIN}' ~/MoralGymVerl && git -C ~/MoralGymVerl checkout --quiet '${COMMIT}'" || abort
+# -f and full redirection: ssh returns at once instead of waiting for the job.
+"${SSH[@]}" -f "setsid nohup bash ~/MoralGymVerl/scripts/lambda/node_run.sh > ~/node_run.log 2>&1 < /dev/null &" || abort
 
 echo ""
 echo "Started. The instance terminates itself when the job ends${LAMBDA_KEEP:+ (LAMBDA_KEEP set: it will NOT)}."

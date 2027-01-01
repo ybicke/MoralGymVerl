@@ -4,6 +4,7 @@
 #   status.sh types           instance types, prices, regions with capacity
 #   status.sh log <name>      follow the instance log, then the job's log
 #   status.sh ssh <name> [command...]
+#   status.sh result [name]   logs of finished instances, from HF into ~/lambda_logs
 #   status.sh kill <name>     terminate (the instance disk is lost; the filesystem stays)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,5 +22,11 @@ case "${1:-list}" in
     # Setup and hand-off are in node_run.log; once a job runs, its own log and .err.
     log) on "${2:?instance name}" 'tail -n 40 ~/node_run.log; f=$(cat ~/lambda_jobs/*.out 2>/dev/null | tail -1);
              [ -n "$f" ] && { echo "--- $f"; tail -n 30 -F "$f" "${f%.log}.err"; }' ;;
-    *) sed -n '2,7p' "${BASH_SOURCE[0]}"; exit 1 ;;
+    result)
+        HF_TOKEN="${HF_TOKEN}" uvx --quiet --from huggingface_hub hf download "${LAMBDA_LOG_REPO}" --repo-type dataset \
+            --include "lambda_logs/*${2:-}*" --local-dir "${HOME}/lambda_logs" >/dev/null
+        for d in "${HOME}/lambda_logs/lambda_logs/"*"${2:-}"*/; do
+            echo "${d}: exit codes $(cat "${d}"*.exit_code 2>/dev/null | tr '\n' ' ')"
+        done ;;
+    *) sed -n '2,8p' "${BASH_SOURCE[0]}"; exit 1 ;;
 esac

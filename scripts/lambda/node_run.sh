@@ -16,11 +16,25 @@ export PATH="${REPO_ROOT}/scripts/lambda/bin:${HOME}/venvs/moralgym/bin:${HOME}/
 
 LOG_DIR="${SCRATCH}/logs_verl/lambda"
 mkdir -p "${LOG_DIR}" "${LAMBDA_JOB_DIR}"
-exec > >(tee -a "${LOG_DIR}/$(date +%y%m%d-%H%M)_${LAMBDA_INSTANCE_NAME}.log") 2>&1
+LOG_TAG="$(date +%y%m%d-%H%M)_${LAMBDA_INSTANCE_NAME}"
+exec > >(tee -a "${LOG_DIR}/${LOG_TAG}.log") 2>&1
 echo "instance ${LAMBDA_INSTANCE_NAME} (${LAMBDA_INSTANCE_ID}) $(date -u +%FT%TZ)"
 echo "command: $(cat "${HOME}/job.cmd")"
 
 finish() {
+    # Logs to HF first: the filesystem cannot be read once no instance is up.
+    if [ -n "${LAMBDA_LOG_REPO:-}" ]; then
+        out="$(mktemp -d)"
+        cp "${HOME}/node_run.log" "${out}/" 2>/dev/null
+        for f in "${LAMBDA_JOB_DIR}"/*.out; do
+            [ -f "${f}" ] || continue
+            j="$(cat "${f}")"; id="$(basename "${f}" .out)"
+            cp "${j}" "${j%.log}.err" "${j%.log}.cmd.sh" "${j%.log}.mem" "${out}/" 2>/dev/null
+            echo "$(cat "${LAMBDA_JOB_DIR}/${id}.rc" 2>/dev/null || echo none)" > "${out}/${id}.exit_code"
+        done
+        HF_HUB_OFFLINE=0 hf upload "${LAMBDA_LOG_REPO}" "${out}" "lambda_logs/${LOG_TAG}" --repo-type dataset >/dev/null 2>&1 \
+            && echo "logs: ${LAMBDA_LOG_REPO} lambda_logs/${LOG_TAG}" || echo "WARNING: log upload failed"
+    fi
     if [ "${LAMBDA_KEEP:-0}" = "1" ]; then
         echo "LAMBDA_KEEP=1: instance left running. Terminate: bash scripts/lambda/status.sh kill ${LAMBDA_INSTANCE_NAME}"
         return
