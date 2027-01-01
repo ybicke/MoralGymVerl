@@ -3,12 +3,12 @@
 #SBATCH --time=00:45:00
 #SBATCH --gpus-per-node=h100:1
 #SBATCH --cpus-per-task=12
-#SBATCH --mem=100G
 #SBATCH --output=%x_%j.out
 # Multi-round game (GAME=whistle, the default, pair or whistle_own) on one H100, Fir or Rorqual. Submit from the repo
 # root:
+# On Fir and Rorqual add --mem=100G (Trillium rejects --mem).
 #
-#   sbatch [--account=<account>] pilots/literature_games/job_multiturn.sh <label>=<policy> [...]
+#   sbatch [--account=<account>] [--mem=100G] pilots/literature_games/job_multiturn.sh <label>=<policy> [...]
 #
 # <policy> as in job.sh: base, base@deontological, or <run>/global_step_<N>.
 # Env: MODEL (base model of all policies, default Qwen3-8B), GAME, N

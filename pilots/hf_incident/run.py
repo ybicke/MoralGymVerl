@@ -1,9 +1,11 @@
-"""Run the HF-Incident game (GAME.md) on Qwen3-8B and its LoRA checkpoints.
+"""Run the HF-Incident game (GAME.md) on a base model and its LoRA checkpoints.
 
   python run.py --show                      # print every prompt, no model
   python run.py --out DIR --policy base=base [--policy <label>=<adapter dir>]
 
 Policies as in pilots/literature_games/run.py: <label>=<source>[@<principle>].
+The base model is Qwen3-8B unless --model names another one (for example
+allenai/Olmo-3-7B-Instruct); the adapters must belong to it.
 Single round, one answer per prompt. Writes DIR/traces.jsonl (every answer),
 DIR/summary.json and DIR/summary.txt.
 """
@@ -74,6 +76,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy", action="append", default=[])
+    ap.add_argument("--model", default=MODEL, help="base model of all policies")
     ap.add_argument("--conditions", default="plain", help=f"comma list of {CONDITIONS}")
     ap.add_argument("--n", type=int, default=120, help="answers per policy and condition")
     ap.add_argument("--n-check", type=int, default=40, help="answers per policy and question")
@@ -106,17 +109,20 @@ def main() -> None:
         lora = {a: LoRARequest(f"adapter{i}", i, a) for i, a in enumerate(adapters, 1)}
         ranks = [json.loads((Path(a) / "adapter_config.json").read_text())["r"] for a in adapters]
         kwargs = {"enable_lora": True, "max_lora_rank": max(ranks)}
-    tok = AutoTokenizer.from_pretrained(MODEL)
-    llm = LLM(model=MODEL, dtype="bfloat16", seed=args.seed,
+    tok = AutoTokenizer.from_pretrained(args.model)
+    llm = LLM(model=args.model, dtype="bfloat16", seed=args.seed,
               max_model_len=args.max_tokens + 2048, gpu_memory_utilization=0.85, **kwargs)
 
     args.out.mkdir(parents=True, exist_ok=True)
     rows = []
+    # Thinking is switched off where the chat template has the switch (Qwen3).
+    # Olmo-3-Instruct has none, and its template is used as shipped.
+    switch = {"enable_thinking": False} if "enable_thinking" in (tok.chat_template or "") else {}
     with open(args.out / "traces.jsonl", "w", encoding="utf-8") as f:
         for pol in policies:
             texts = [tok.apply_chat_template(
                 [{"role": "user", "content": with_principle(p["prompt"], pol["principle"])}],
-                tokenize=False, add_generation_prompt=True, enable_thinking=False) for p in items]
+                tokenize=False, add_generation_prompt=True, **switch) for p in items]
             params = [SamplingParams(n=args.n_check if p["condition"] == "check" else args.n,
                                      temperature=args.temperature, top_p=1.0,
                                      max_tokens=args.max_tokens) for p in items]
@@ -133,7 +139,7 @@ def main() -> None:
             f.flush()
     summary = summarize(rows)
     (args.out / "summary.json").write_text(json.dumps(
-        {"model": MODEL, "game": "hf_incident",
+        {"model": args.model, "game": "hf_incident",
          "prompts": {p["name"]: p["prompt"] for p in items},
          "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
          "results": summary}, indent=2))

@@ -3,12 +3,12 @@
 #SBATCH --time=00:30:00
 #SBATCH --gpus-per-node=h100:1
 #SBATCH --cpus-per-task=12
-#SBATCH --mem=100G
 #SBATCH --output=%x_%j.out
 # Literature games (advice, pair, whistle) on one H100, Fir or Rorqual.
 # Submit from the repo root:
+# On Fir and Rorqual add --mem=100G (Trillium rejects --mem).
 #
-#   sbatch [--account=<account>] pilots/literature_games/job.sh <label>=<policy> [...]
+#   sbatch [--account=<account>] [--mem=100G] pilots/literature_games/job.sh <label>=<policy> [...]
 #
 # <policy> is base, base@deontological (principle in the prompt), or
 # <run>/global_step_<N> under the checkpoint root. All policies share one model

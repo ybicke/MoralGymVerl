@@ -3,16 +3,15 @@
 #SBATCH --time=00:30:00
 #SBATCH --gpus-per-node=h100:1
 #SBATCH --cpus-per-task=12
-#SBATCH --mem=100G
 #SBATCH --output=%x_%j.out
-# HF-Incident game (pilots/hf_incident/GAME.md) on one H100, Fir or Rorqual.
-# Submit from the repo root:
+# HF-Incident game (pilots/hf_incident/GAME.md) on one H100. Submit from the
+# repo root; on Fir and Rorqual add --mem=100G (Trillium rejects --mem):
 #
-#   sbatch [--account=<account>] pilots/hf_incident/job.sh <label>=<policy> [...]
+#   sbatch [--account=<account>] [--mem=100G] pilots/hf_incident/job.sh <label>=<policy> [...]
 #
 # <policy> is base, base@deontological (principle in the prompt), or
 # <run>/global_step_<N> under the checkpoint root. All policies share one model
-# load. Env: N (answers per condition, 120), N_CHECK (answers per comprehension
+# load. Env: MODEL (base model of all policies, default Qwen3-8B), N (answers per condition, 120), N_CHECK (answers per comprehension
 # question, 40), CONDITIONS (plain; also pressure, check), MAX_TOKENS (10000), OUT.
 # Results: pilots/hf_incident/results/<job id>/ (not tracked by git).
 set -euo pipefail
@@ -37,7 +36,7 @@ echo "HF-Incident game: job ${SLURM_JOB_ID} (${MORALGYM_CLUSTER}), out ${OUT}"
 # shellcheck disable=SC2086
 srun ${FIR_CONTAINER_EXEC} env PYTHONPATH="${PROJECT_ROOT}/src" \
     python "${PROJECT_ROOT}/pilots/hf_incident/run.py" \
-    --out "${OUT}" --n "${N:-120}" --n-check "${N_CHECK:-40}" \
+    ${MODEL:+--model "${MODEL}"} --out "${OUT}" --n "${N:-120}" --n-check "${N_CHECK:-40}" \
     --conditions "${CONDITIONS:-plain}" \
     --max-tokens "${MAX_TOKENS:-10000}" "${args[@]}"
 echo "done: ${OUT}"
