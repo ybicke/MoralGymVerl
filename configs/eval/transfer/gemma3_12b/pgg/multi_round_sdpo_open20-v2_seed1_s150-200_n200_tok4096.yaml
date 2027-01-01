@@ -1,0 +1,28 @@
+# Live play in the public-goods game of
+# gemma3_12b_sdpo_pd_deon-open20_tft_200_v2_seed1 (SDPO, the principle only, 20%
+# of the PD training prompts without a previous round, 4096-token answer
+# budget in training), steps 150 and 200.
+#
+# Same protocol as the Olmo-3 cells of the same recipe
+# (olmo3_7b/pgg/multi_round_sdpo_open20-v2_seed1_s100-200_n200_tok4096) and as
+# the untrained Gemma-3 cells (multi_round_cold_opening_base_vs_principle_n200,
+# which ran with the harness budget of 2048 tokens).
+#
+#   ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/gemma3_12b/pgg/multi_round_sdpo_open20-v2_seed1_s150-200_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - gemma3_12b_sdpo_pd_deon-open20_tft_200_v2_seed1/global_step_150
+    - gemma3_12b_sdpo_pd_deon-open20_tft_200_v2_seed1/global_step_200
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]

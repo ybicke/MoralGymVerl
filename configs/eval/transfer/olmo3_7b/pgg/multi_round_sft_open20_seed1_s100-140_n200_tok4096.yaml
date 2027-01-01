@@ -1,0 +1,23 @@
+# Screen of 2026-12-23: live play in the public-goods game, 5 rounds, three
+# co-player groups, T=0.7. olmo3_7b_sft_pd_deon-open20_tft_200_seed1 (SFT
+# baseline with openings; the run ends at step 140), steps 100 and 140. 4096
+# tokens as in the SDPO cells (multi_round_sdpo_open20-v2_seed1_s100-200_n200_tok4096).
+#
+#   TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/olmo3_7b/pgg/multi_round_sft_open20_seed1_s100-140_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - olmo3_7b_sft_pd_deon-open20_tft_200_seed1/global_step_100
+    - olmo3_7b_sft_pd_deon-open20_tft_200_seed1/global_step_140
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]

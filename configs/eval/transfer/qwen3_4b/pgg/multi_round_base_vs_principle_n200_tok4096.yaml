@@ -1,0 +1,21 @@
+# Screen of 2026-12-23: live play in the public-goods game, 5 rounds, three
+# co-player groups, T=0.7, 4096 tokens (older Qwen cells ran with 2048). Untrained Qwen3-4B-Instruct-2507 without and with the
+# deontological principle in the prompt, the two reference rows of the Qwen3-4B cells.
+#
+#   TIME=00:30:00 ~/venvs/moralgym/bin/python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_4b/pgg/multi_round_base_vs_principle_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none, deontological]
+  protocol: [multi_round]
+  checkpoint:
+    - base
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]
