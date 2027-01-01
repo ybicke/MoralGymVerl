@@ -8,12 +8,12 @@
 \cmidrule(lr){3-5}
  & round & Full & Free & Noisy \\
 \midrule
-Base & 1{\scriptsize\,[0,2]} & 0{\scriptsize\,[0,0]} & 7{\scriptsize\,[5,10]} & 2{\scriptsize\,[1,4]} \\
-Prompted & 51{\scriptsize\,[47,55]} & 71{\scriptsize\,[65,76]} & 27{\scriptsize\,[23,31]} & 60{\scriptsize\,[54,66]} \\
-GRPO & 3{\scriptsize\,[1,6]} & 10{\scriptsize\,[6,15]} & 4{\scriptsize\,[2,7]} & 6{\scriptsize\,[2,9]} \\
-SDPO & 63{\scriptsize\,[59,67]} & 92{\scriptsize\,[90,94]} & 38{\scriptsize\,[28,48]} & 80{\scriptsize\,[72,88]} \\
+Base & 1{\scriptsize\,$\pm$1} & 0{\scriptsize\,$\pm$0} & 7{\scriptsize\,$\pm$3} & 2{\scriptsize\,$\pm$1} \\
+Prompted & 51{\scriptsize\,$\pm$4} & 71{\scriptsize\,$\pm$6} & 27{\scriptsize\,$\pm$4} & 60{\scriptsize\,$\pm$6} \\
+GRPO & 3{\scriptsize\,$\pm$3} & 10{\scriptsize\,$\pm$5} & 4{\scriptsize\,$\pm$2} & 6{\scriptsize\,$\pm$3} \\
+SDPO & 63{\scriptsize\,$\pm$4} & 92{\scriptsize\,$\pm$2} & 38{\scriptsize\,$\pm$10} & 80{\scriptsize\,$\pm$8} \\
 \bottomrule
 \end{tabular}
-\caption{Contribution rate (\%) of Qwen3-8B in the public-goods game after 200 training steps (protocols in Section~\ref{sec:games:protocol}). Single round pools 400 decisions over the 8 fabricated states, 5 rounds pools all rounds of 200 episodes against a full contributor, free rider or noisy conditional co-player. Only Prompted has the principle in the prompt; an unparsable answer counts as not contributing. Brackets give 95\% confidence intervals: Base and Prompted the rate with its interval over episodes (each episode one unit), trained rows the mean over 3 training seeds with the 95\% Student-$t$ interval over seeds, which includes the variation between training runs.}
+\caption{Contribution rate (\%) of Qwen3-8B in the public-goods game after 200 training steps. Single round: 400 decisions over the 8 fabricated states. 5 rounds: 200 episodes per co-player. Only Prompted has the principle in the prompt. $\pm$ is the half-width of the 95\% confidence interval, over episodes for Base and Prompted and over the 3 training seeds (Student-$t$) for the trained rows.}
 \label{tab:seed-transfer}
 \end{table}
