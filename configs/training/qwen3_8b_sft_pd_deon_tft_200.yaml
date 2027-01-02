@@ -39,6 +39,9 @@ trainer:
   total_training_steps: 200
   save_freq: 10
   test_freq: -1            # validation once, after the last step
+  # micro-batches cut to their longest sample (sft_train.py). Seed 1 ran with
+  # full padding (165 vs 52 s per step on an H100 PCIe, same loss); seeds 2 and 3 with trim.
+  padding: trim
   seed: 1
   logger: [console, wandb]
   # no base-model shards; the adapter is saved by sft_train.py
