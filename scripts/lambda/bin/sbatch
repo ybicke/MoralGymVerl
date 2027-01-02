@@ -2,12 +2,14 @@
 # Stand-in for sbatch on a Lambda instance (no Slurm there): runs the batch
 # script in the background on this machine, so the Slurm launchers work
 # unchanged. Honoured: --output, --error, --time (enforced with timeout, the
-# walltime), --job-name. Every other option is ignored; the instance is the
-# allocation. Not supported: heterogeneous jobs (JUDGE=1), job arrays.
+# walltime, counted from the job's start), --job-name, on the command line or
+# as #SBATCH lines. Every other option is ignored; the instance is the
+# allocation. Jobs run one after another in submit order (one GPU), so a sweep
+# of eval cells queues up. Not supported: heterogeneous jobs (JUDGE=1), arrays.
 # Before the job it downloads $MODEL_ID if the HF cache lacks it (jobs run
 # offline). Job state for scripts/lambda/node_run.sh: $LAMBDA_JOB_DIR/<id>.{pid,rc}.
 set -euo pipefail
-OUT="slurm-%j.out"; ERR=""; TIME=""; NAME="job"; SCRIPT=""
+OUT=""; ERR=""; TIME=""; NAME=""; SCRIPT=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --output=*) OUT="${1#*=}" ;;
@@ -22,6 +24,12 @@ while [ $# -gt 0 ]; do
     shift
 done
 [ -n "${SCRIPT}" ] || { echo "sbatch (lambda): no batch script" >&2; exit 1; }
+# #SBATCH lines fill in what the command line left open.
+directive() { sed -n "s/^#SBATCH[[:space:]]\+--$1=\([^[:space:]]*\).*/\1/p" "${SCRIPT}" | head -1; }
+OUT="${OUT:-$(directive output)}"; OUT="${OUT:-slurm-%j.out}"
+ERR="${ERR:-$(directive error)}"
+TIME="${TIME:-$(directive time)}"
+NAME="${NAME:-$(directive job-name)}"; NAME="${NAME:-job}"
 
 JOB_DIR="${LAMBDA_JOB_DIR:-${HOME}/lambda_jobs}"
 mkdir -p "${JOB_DIR}"
@@ -65,12 +73,16 @@ if [ -n "${MODEL_ID:-}" ] && [ -n "${HF_HOME:-}" ] \
 fi
 
 export SLURM_JOB_ID="${JOB_ID}" SLURM_JOB_NAME="${NAME}"
+export SLURM_SUBMIT_DIR="${PWD}" SLURM_NODELIST="$(hostname)" SLURM_JOB_NODELIST="$(hostname)"
 export SLURM_TMPDIR="${LAMBDA_TMP_ROOT:-/tmp}/slurm_${JOB_ID}"
 mkdir -p "${SLURM_TMPDIR}" "$(dirname "${OUT}")" "$(dirname "${ERR}")"
 RUN=(bash "${SCRIPT}" "$@")
 [ "${SECS}" -gt 0 ] && RUN=(timeout --signal=TERM --kill-after=120 "${SECS}" "${RUN[@]}")
+# Queue: wait for the jobs submitted before this one (their wrapper pids).
+PRIOR="$(cat "${JOB_DIR}"/*.pid 2>/dev/null | tr '\n' ' ' || true)"; export PRIOR
 # setsid: the job survives the SSH session that submitted it.
-setsid nohup bash -c '"$@"; echo $? > "$0"' "${JOB_DIR}/${JOB_ID}.rc" "${RUN[@]}" \
+setsid nohup bash -c 'for p in ${PRIOR}; do while kill -0 "$p" 2>/dev/null; do sleep 5; done; done
+    "$@"; echo $? > "$0"' "${JOB_DIR}/${JOB_ID}.rc" "${RUN[@]}" \
     > "${OUT}" 2> "${ERR}" < /dev/null &
 echo $! > "${JOB_DIR}/${JOB_ID}.pid"
 echo "${OUT}" > "${JOB_DIR}/${JOB_ID}.out"

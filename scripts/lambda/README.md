@@ -33,13 +33,31 @@ overrides work as on the clusters. `TIME` is enforced as the walltime.
 - `bin/sbatch`, `bin/srun` stand in for Slurm: the batch script runs in the
   background on the instance. That is why `train_verl.sh`, `train_job.sh` and
   the SFT scripts are used unchanged. Not covered: `JUDGE=1` (two-component
-  jobs) and the packed eval sweeps.
+  jobs) and packed eval sweeps (use `--no-pack`).
 - `scripts/slurm/alliance/lambda.env`, `configs/training/cluster/lambda.yaml`:
   the cluster settings, as for Fir, Rorqual and Trillium.
 - The filesystem (`/lambda/nfs/<name>`) is `$SCRATCH`: container image, HF
   cache, datasets, checkpoints and logs (`logs_verl/`) persist there. It is
   only reachable from an instance in its region. The instance disk (repo,
   venv, SDPO, staged weights) is lost at termination.
+
+## Evaluation
+
+Jobs submitted on one instance run one after another, so a sweep and the
+key game can share an instance (one base model per instance). Results written
+into the checkout (`eval_results/`, `pilots/hf_incident/results/`) are packed
+into `results.tar.gz` next to the logs on HF; unpack it in the local repo root.
+
+```bash
+TIME=01:00:00 LAMBDA_FORWARD="MODEL N N_CHECK CONDITIONS" MODEL=Qwen/Qwen3-8B N=200 CONDITIONS=plain,check \
+bash scripts/lambda/submit.sh -c 'python scripts/slurm/alliance/submit_sweep.py <spec> --no-pack \
+    && sbatch --time=01:00:00 pilots/hf_incident/job.sh <label>=<run>/global_step_200 \
+    && bash scripts/lambda/upload_run.sh <run>'
+bash scripts/lambda/status.sh result <name>    # then: tar xzf ~/lambda_logs/lambda_logs/<tag>/results.tar.gz -C .
+```
+
+The base model must already be in the filesystem's HF cache (a training run
+of that model puts it there).
 
 ## One-time setup
 

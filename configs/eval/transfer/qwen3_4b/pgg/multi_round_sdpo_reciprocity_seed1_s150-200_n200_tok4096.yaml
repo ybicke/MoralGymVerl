@@ -1,0 +1,23 @@
+# Screen of 2027-01-02 (run on Lambda): live play in the public-goods game, 5 rounds, three
+# co-player groups, T=0.7, 4096 tokens, as multi_round_sdpo_deon_seed1_s150-200_n200_tok4096.
+# qwen3_4b_sdpo_pd_reciprocity_tft_200_seed1 (SDPO with the tit-for-tat strategy text, the control
+# for the deontological run), steps 150 and 200.
+#
+#   TIME=01:00:00 python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_4b/pgg/multi_round_sdpo_reciprocity_seed1_s150-200_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - qwen3_4b_sdpo_pd_reciprocity_tft_200_seed1/global_step_150
+    - qwen3_4b_sdpo_pd_reciprocity_tft_200_seed1/global_step_200
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]

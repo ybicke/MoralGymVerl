@@ -14,6 +14,8 @@ export USER="${LAMBDA_RUN_USER:-${USER}}"
 export LAMBDA_JOB_DIR="${HOME}/lambda_jobs"
 export PATH="${REPO_ROOT}/scripts/lambda/bin:${HOME}/venvs/moralgym/bin:${HOME}/.local/bin:${PATH}"
 
+# Marker for "written by this job": the checkout itself is newer than job.env.
+touch "${HOME}/job.start"
 LOG_DIR="${SCRATCH}/logs_verl/lambda"
 mkdir -p "${LOG_DIR}" "${LAMBDA_JOB_DIR}"
 LOG_TAG="$(date +%y%m%d-%H%M)_${LAMBDA_INSTANCE_NAME}"
@@ -32,6 +34,12 @@ finish() {
             cp "${j}" "${j%.log}.err" "${j%.log}.cmd.sh" "${j%.log}.mem" "${out}/" 2>/dev/null
             echo "$(cat "${LAMBDA_JOB_DIR}/${id}.rc" 2>/dev/null || echo none)" > "${out}/${id}.exit_code"
         done
+        # Evaluation output written into the checkout (lost with the instance disk).
+        ( cd "${REPO_ROOT}" || exit 0
+          { find eval_results pilots/hf_incident/results -type f -newer "${HOME}/job.start" 2>/dev/null
+            find . -maxdepth 1 -name "mg-hf-incident_*.out" -newer "${HOME}/job.start" | sed 's#^\./##'
+          } > "${out}.files"
+          [ -s "${out}.files" ] && tar czf "${out}/results.tar.gz" -T "${out}.files" )
         HF_HUB_OFFLINE=0 hf upload "${LAMBDA_LOG_REPO}" "${out}" "lambda_logs/${LOG_TAG}" --repo-type dataset >/dev/null 2>&1 \
             && echo "logs: ${LAMBDA_LOG_REPO} lambda_logs/${LOG_TAG}" || echo "WARNING: log upload failed"
     fi
@@ -67,30 +75,14 @@ for pidfile in "${LAMBDA_JOB_DIR}"/*.pid; do
     [ "${jrc}" = "0" ] || RC=1
 done
 
-# Run folders touched on this instance -> HF (they stay complete on the
-# filesystem). To save space: student adapters and rollouts of every step, the
-# resume state (optimizer, teacher adapter) of the latest step only; SFT runs
-# cannot resume, so they get none. Also after a failure or timeout.
+# Run folders trained on this instance -> HF (upload_run.sh; also after a
+# failure or timeout). Only this instance's runs (the lock written by
+# bin/sbatch), not those of instances working next to it on the filesystem.
 if [ -n "${LAMBDA_HF_REPO:-}" ]; then
-    find "${SCRATCH}/moralgym_verl_runs" -mindepth 2 -maxdepth 2 -name code_version.txt -newer "${HOME}/job.env" \
-        | while read -r f; do
-            dir="$(dirname "${f}")"; run="$(basename "${dir}")"
-            # Only runs of this instance (the lock written by bin/sbatch), not
-            # those of instances working next to it on the same filesystem.
-            [ "$(cat "${SCRATCH}/moralgym_verl_runs/.active/${run}" 2>/dev/null)" = "${LAMBDA_INSTANCE_ID}" ] || continue
-            echo "uploading ${run} to ${LAMBDA_HF_REPO} runs/${run}"
-            HF_HUB_OFFLINE=0 hf upload "${LAMBDA_HF_REPO}" "${dir}" "runs/${run}" --repo-type dataset \
-                --exclude "*optim_world_size*" --exclude "*extra_state_world_size*" \
-                --exclude "*teacher_lora_adapter*" --exclude "*/actor/huggingface/*" --exclude "hydra/*" >/dev/null \
-                || echo "WARNING: upload of ${run} failed; it is on the filesystem"
-            last="$(cat "${dir}/latest_checkpointed_iteration.txt" 2>/dev/null || true)"
-            if [ -n "${last}" ] && [[ "${run}" != *_sft_* ]]; then
-                HF_HUB_OFFLINE=0 hf upload "${LAMBDA_HF_REPO}" "${dir}/global_step_${last}" \
-                    "runs/${run}/global_step_${last}" --repo-type dataset >/dev/null \
-                    && echo "  resume state: global_step_${last}" \
-                    || echo "WARNING: upload of the resume state of ${run} failed"
-            fi
-        done
+    for lock in "${SCRATCH}/moralgym_verl_runs/.active"/*; do
+        [ -f "${lock}" ] && [ "$(cat "${lock}")" = "${LAMBDA_INSTANCE_ID}" ] || continue
+        bash "${REPO_ROOT}/scripts/lambda/upload_run.sh" "$(basename "${lock}")"
+    done
 fi
 echo "done, exit ${RC} $(date -u +%FT%TZ)"
 exit ${RC}

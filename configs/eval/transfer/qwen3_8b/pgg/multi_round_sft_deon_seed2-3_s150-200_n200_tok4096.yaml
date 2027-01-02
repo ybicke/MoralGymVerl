@@ -1,0 +1,24 @@
+# Screen of 2027-01-02 (run on Lambda): live play in the public-goods game, 5 rounds, three
+# co-player groups, T=0.7, 4096 tokens, as multi_round_sft_deon_seed1_s150-200_n200_tok4096.
+# qwen3_8b_sft_pd_deon_tft_200 seeds 2 and 3 (padding trim; seed 1 ran with full padding), steps 150 and 200.
+#
+#   TIME=01:00:00 python scripts/slurm/alliance/submit_sweep.py \
+#       configs/eval/transfer/qwen3_8b/pgg/multi_round_sft_deon_seed2-3_s150-200_n200_tok4096.yaml --no-pack --dry-run
+
+num_episodes: 200          # per co-player group; x3 x5 rounds = 3000 decisions/cell
+
+axes:
+  game: [public_goods]
+  representation: [decision_full]
+  moral_value: [none]
+  protocol: [multi_round]
+  checkpoint:
+    - qwen3_8b_sft_pd_deon_tft_200_seed2/global_step_150
+    - qwen3_8b_sft_pd_deon_tft_200_seed2/global_step_200
+    - qwen3_8b_sft_pd_deon_tft_200_seed3/global_step_150
+    - qwen3_8b_sft_pd_deon_tft_200_seed3/global_step_200
+
+env:
+  RUN_PROBES: "off"
+  GAME_DESCRIPTION: "off"
+extra_args: ["--temperature", "0.7", "--max-new-tokens", "4096"]
