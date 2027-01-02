@@ -75,10 +75,13 @@ if [ -n "${LAMBDA_HF_REPO:-}" ]; then
     find "${SCRATCH}/moralgym_verl_runs" -mindepth 2 -maxdepth 2 -name code_version.txt -newer "${HOME}/job.env" \
         | while read -r f; do
             dir="$(dirname "${f}")"; run="$(basename "${dir}")"
+            # Only runs of this instance (the lock written by bin/sbatch), not
+            # those of instances working next to it on the same filesystem.
+            [ "$(cat "${SCRATCH}/moralgym_verl_runs/.active/${run}" 2>/dev/null)" = "${LAMBDA_INSTANCE_ID}" ] || continue
             echo "uploading ${run} to ${LAMBDA_HF_REPO} runs/${run}"
             HF_HUB_OFFLINE=0 hf upload "${LAMBDA_HF_REPO}" "${dir}" "runs/${run}" --repo-type dataset \
-                --exclude "*optim_world_size*" "*extra_state_world_size*" "*teacher_lora_adapter*" \
-                          "*/actor/huggingface/*" "hydra/*" >/dev/null \
+                --exclude "*optim_world_size*" --exclude "*extra_state_world_size*" \
+                --exclude "*teacher_lora_adapter*" --exclude "*/actor/huggingface/*" --exclude "hydra/*" >/dev/null \
                 || echo "WARNING: upload of ${run} failed; it is on the filesystem"
             last="$(cat "${dir}/latest_checkpointed_iteration.txt" 2>/dev/null || true)"
             if [ -n "${last}" ] && [[ "${run}" != *_sft_* ]]; then
